@@ -859,7 +859,7 @@ ui.innerHTML = `
     </dialog>
     <div class="flex w-full max-w-6xl items-stretch gap-2">
       <button id="rosterPrev" aria-label="${t('Anteriores')}" class="font-gta pointer-events-auto cursor-pointer self-center rounded-lg border-2 border-neutral-600 bg-neutral-900/90 px-3 py-6 text-3xl text-yellow-300 hover:border-yellow-300">‹</button>
-      <div id="roster" class="${TV ? 'grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'flex min-w-0 flex-1 snap-x gap-3 overflow-x-auto[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}"></div>
+      <div id="roster" class="${TV ? 'grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'flex min-w-0 flex-1 gap-3'}"></div>
       <button id="rosterNext" aria-label="${t('Siguientes')}" class="font-gta pointer-events-auto cursor-pointer self-center rounded-lg border-2 border-neutral-600 bg-neutral-900/90 px-3 py-6 text-3xl text-yellow-300 hover:border-yellow-300">›</button>
     </div>
     <p class="ink text-center text-base text-neutral-300 md:text-lg">${pick('Palanca: moverse · mantén ROBAR · toca la habilidad para usarla', 'Flechas: moverse · mantén OK: robar · PLAY: habilidad · Atrás: menú', 'WASD / flechas: moverse · mantén E: robar · Q: habilidad · Esc: menú')}</p>
@@ -994,6 +994,18 @@ function clearsText(): string {
   return clears.solo.length > 0 && clears.duo.length === 0 ? `${line} · ${t('¡pruébalo de a dos!')}` : line
 }
 
+/** Carrusel sin scroll: se pinta solo la página actual (3 personajes en pantalla ancha, 1 en celular). */
+let rosterPage = 0
+const rosterSize = (): number => (innerWidth >= 1024 ? 3 : 1)
+
+function rosterCards(own: Character | undefined): readonly Character[] {
+  if (own || TV) return own ? [own] : CHARACTERS
+  const size = rosterSize()
+  const pages = Math.ceil(CHARACTERS.length / size)
+  rosterPage = (rosterPage + pages) % pages
+  return CHARACTERS.slice(rosterPage * size, rosterPage * size + size)
+}
+
 function renderMenu(): void {
   dom.clears.textContent = clearsText()
   dom.clears.classList.toggle('hidden', clears.solo.length + clears.duo.length === 0)
@@ -1010,7 +1022,7 @@ function renderMenu(): void {
   // Con art toy se juega siempre con el protagonista (salvo cuentas antiguas con otro personaje).
   const own = account ? CHARACTERS.find((c) => c.id === progress.char) ?? CHARACTERS.find((c) => c.hero) : undefined
   // Datos estáticos propios: no hay entrada de usuario en este HTML.
-  dom.roster.innerHTML = (own ? [own] : CHARACTERS).map((c) => TV ? `
+  dom.roster.innerHTML = rosterCards(own).map((c) => TV ? `
   <button data-id="${c.id}" class="flex cursor-pointer items-center gap-4 rounded-lg border-2 ${c.hero ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-2 text-left hover:border-yellow-300 hover:bg-neutral-800">
     <img src="${portraits.get(c.id) ?? ''}" alt="${c.name}" class="size-20 shrink-0 md:size-28" />
     <span class="flex flex-col">
@@ -1020,7 +1032,7 @@ function renderMenu(): void {
     </span>
     ${pickTag(c.id)}
   </button>` : `
-  <button data-id="${c.id}" class="flex shrink-0 basis-full cursor-pointer snap-start flex-col gap-3 rounded-lg border-2 lg:basis-[calc((100%-1.5rem)/3)] ${c.hero ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-3 text-left hover:border-yellow-300 hover:bg-neutral-800">
+  <button data-id="${c.id}" class="flex min-w-0 flex-1 cursor-pointer flex-col gap-3 rounded-lg border-2 ${c.hero ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-3 text-left hover:border-yellow-300 hover:bg-neutral-800">
     <span class="flex items-center gap-4">
       <img src="${portraits.get(c.id) ?? ''}" alt="${c.name}" class="size-24 shrink-0 md:size-32" />
       <span class="flex flex-col">
@@ -1036,11 +1048,13 @@ function renderMenu(): void {
   // En la tele el mando no maneja el carrusel: allí se queda la cuadrícula de siempre.
   dom.rosterPrev.classList.toggle('hidden', !several || TV)
   dom.rosterNext.classList.toggle('hidden', !several || TV)
-  dom.roster.scrollTo({ left: 0, behavior: 'instant' })
 }
 
 /** Una "página" del carrusel: 3 personajes en pantalla ancha, 1 en celular. */
-const turnRoster = (dir: -1 | 1): void => dom.roster.scrollBy({ left: dir * dom.roster.clientWidth, behavior: 'smooth' })
+const turnRoster = (dir: -1 | 1): void => {
+  rosterPage += dir
+  renderMenu()
+}
 dom.rosterPrev.addEventListener('click', () => turnRoster(-1))
 dom.rosterNext.addEventListener('click', () => turnRoster(1))
 
