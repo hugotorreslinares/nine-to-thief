@@ -859,7 +859,7 @@ ui.innerHTML = `
     </dialog>
     <div class="flex w-full max-w-6xl items-stretch gap-2">
       <button id="rosterPrev" aria-label="${t('Anteriores')}" class="font-gta pointer-events-auto cursor-pointer self-center rounded-lg border-2 border-neutral-600 bg-neutral-900/90 px-3 py-6 text-3xl text-yellow-300 hover:border-yellow-300">‹</button>
-      <div id="roster" class="${TV ? 'grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'flex min-w-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}"></div>
+      <div id="roster" class="${TV ? 'grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'flex min-w-0 flex-1 snap-x gap-3 overflow-x-auto[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}"></div>
       <button id="rosterNext" aria-label="${t('Siguientes')}" class="font-gta pointer-events-auto cursor-pointer self-center rounded-lg border-2 border-neutral-600 bg-neutral-900/90 px-3 py-6 text-3xl text-yellow-300 hover:border-yellow-300">›</button>
     </div>
     <p class="ink text-center text-base text-neutral-300 md:text-lg">${pick('Palanca: moverse · mantén ROBAR · toca la habilidad para usarla', 'Flechas: moverse · mantén OK: robar · PLAY: habilidad · Atrás: menú', 'WASD / flechas: moverse · mantén E: robar · Q: habilidad · Esc: menú')}</p>
