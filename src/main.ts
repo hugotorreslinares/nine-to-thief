@@ -104,7 +104,8 @@ declare global {
     tvBack?: () => boolean
   }
 }
-const RAYS = 20
+/** Más rayos = el cono recorta mejor las esquinas de las paredes (con pocos, el triángulo entre dos rayos las atraviesa). */
+const RAYS = LITE ? 48 : 96
 const WALL_H = 1.2
 const CONE = { idle: 0xffe066, inside: 0xff9f1a, alert: 0xff2d2d } as const
 
