@@ -2313,7 +2313,13 @@ function update(dt: number): void {
   if (decoyT > 0 && (decoyT -= dt) <= 0) decoyMesh.visible = false
   // La música se acelera en los últimos 30 s.
   if (pulseRate && audio) pulseRate.setTargetAtTime(6 + 6 * Math.min(1, Math.max(0, (30 - timeLeft) / 30)), audio.currentTime, 0.2)
-  for (const item of items) item.marker.rotateY(dt * 3)
+  for (const item of items) {
+    item.marker.rotateY(dt * 3)
+    // Saltito suave y desfasado: el objeto se distingue del mobiliario quieto.
+    const t = clock * 3 + item.index * 1.7
+    item.mesh.position.y = item.y + 0.07 + 0.07 * Math.sin(t)
+    item.mesh.rotation.y = item.turn + 0.12 * Math.sin(t * 0.6)
+  }
 
   // Cada jugador elige el objeto que tiene a mano, decide si roba y se mueve.
   const plans: { readonly p: Player; readonly target: Item | undefined; readonly grabbing: boolean }[] = []
