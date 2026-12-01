@@ -11,7 +11,7 @@ import { PRESALE_LIMIT } from './presale.ts'
 import { LITE, TOUCH, TV } from './device.ts'
 import { buildFigure, baseScale, idleFigure, loadModelFigure, reactFigure, setMask, swingLimbs } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
-import { EMAIL_LEVELS, FREE_LEVELS } from './config.ts'
+import { EMAIL_LEVELS, FREE_LEVELS, SPEED_BONUS_PERCENT } from './config.ts'
 import { COUNTS, DEMO_COUNTS, LEVELS, UNLOCKED_COUNTS } from './levels.ts'
 import { track } from './track.ts'
 import { FRESH, MAX_STARS, caught, steal, type Progress } from './progress.ts'
@@ -1550,8 +1550,12 @@ function showMenu(): void {
 
 // ---------- Niveles ----------
 
+/** Objetos que el jugador lleva robados en este intento del nivel sin que lo atrapen; cada uno da velocidad. */
+let cleanLoot = 0
+
 function startLevel(): void {
   settle()
+  cleanLoot = 0
   if (finished()) return showMenu()
   level = progress.level
   cfg = levelConfig(level)
@@ -2344,7 +2348,7 @@ function update(dt: number): void {
     if (moving) {
       if (frameCount % 6 === 0) puffDust(p.x, p.z)
       const len = Math.hypot(mx, mz)
-      const speed = BASE_SPEED * (p.char.speed ?? 1) * (p.dashT > 0 ? p.dashK : 1)
+      const speed = BASE_SPEED * (p.char.speed ?? 1) * (p.dashT > 0 ? p.dashK : 1) * (1 + (cleanLoot * SPEED_BONUS_PERCENT) / 100)
       let next = resolveCircle(p.x + (mx / len) * speed * dt, p.z + (mz / len) * speed * dt, PLAYER_R, SOLID)
       // A los vigilantes se les puede empujar un poco: ceden la mayor parte y el jugador avanza más lento.
       for (const n of npcs) {
@@ -2444,7 +2448,8 @@ function update(dt: number): void {
     if (!items.includes(target)) continue // el otro jugador se lo llevó primero
     vanishing.set(target, 0)
     burstSparks(target.mesh.getWorldPosition(fxPoint))
-    if (!LITE) floatText(fxPoint, '+1')
+    cleanLoot += 1
+    if (!LITE) floatText(fxPoint, SPEED_BONUS_PERCENT > 0 ? `+1 · +${cleanLoot * SPEED_BONUS_PERCENT}% ${t('velocidad')}` : '+1')
     target.marker.visible = false
     items = items.filter((i) => i !== target)
     decoys = Math.min(MAX_DECOYS, decoys + 1)

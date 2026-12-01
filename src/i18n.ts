@@ -217,6 +217,7 @@ export const EN: Readonly<Record<string, string>> = {
   'Te lo robaste todo. No queda nada.': 'You stole everything. Nothing is left.',
   'DEMO SUPERADA': 'DEMO CLEARED',
   'MÁS NIVELES': 'MORE LEVELS',
+  'velocidad': 'speed',
   'Deja tu correo y juega {n} niveles más ahora mismo.': 'Leave your email and play {n} more levels right now.',
   'Acepto recibir correos de Nine to Thief con novedades y ofertas del juego y del art toy. Puedo pedir que me borren cuando quiera.': 'I agree to receive emails from Nine to Thief about game and art toy news and offers. I can ask to be removed at any time.',
   'DESBLOQUEAR': 'UNLOCK',

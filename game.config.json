@@ -1,4 +1,5 @@
 {
   "freeLevels": 3,
-  "emailLevels": 3
+  "emailLevels": 3,
+  "speedBonusPercent": 5
 }
