@@ -1,4 +1,4 @@
-import { FREE_LEVELS } from './config.ts'
+import { EMAIL_LEVELS, FREE_LEVELS } from './config.ts'
 // Los 10 niveles: cada uno es una categoría de objetos repartida por la oficina.
 // Para cambiar la progresión basta editar LEVELS; cliente y servidor leen de aquí.
 
@@ -120,4 +120,8 @@ export const COUNTS: readonly number[] = LEVELS.map((kind) => kind.places.length
 /** Sin art toy solo se juegan los primeros `FREE_LEVELS` niveles (game.config.json). */
 export const DEMO_COUNTS: readonly number[] = COUNTS.slice(0, FREE_LEVELS)
 
+/** Demo ampliada: los niveles gratis más los que se desbloquean con el correo. */
+export const UNLOCKED_COUNTS: readonly number[] = COUNTS.slice(0, FREE_LEVELS + EMAIL_LEVELS)
+
+if (FREE_LEVELS + EMAIL_LEVELS > COUNTS.length) throw new Error(`game.config.json: freeLevels + emailLevels supera los ${COUNTS.length} niveles del juego`)
 if (FREE_LEVELS > COUNTS.length) throw new Error(`game.config.json: freeLevels (${FREE_LEVELS}) supera los ${COUNTS.length} niveles del juego`)

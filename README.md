@@ -94,5 +94,6 @@ Se editan en `game.config.json` y se aplican al desplegar (`npm run build` o `ve
 | Clave | Qué hace | Valor actual |
 | --- | --- | --- |
 | `freeLevels` | Niveles que se juegan gratis, sin art toy (entero de 1 a 10) | `3` |
+| `emailLevels` | Niveles extra que se desbloquean dejando el correo al pasar la demo (0 lo desactiva; `freeLevels + emailLevels` ≤ 10). Los correos salen con `node --env-file=.env.local scripts/waitlist.ts` (columna `demo`) | `3` |
 
 Un valor inválido (no entero, menor que 1 o mayor que los niveles del juego) hace fallar la compilación y las pruebas (`npm test`) con un mensaje claro. Las páginas de texto (SEO, itch.io) dicen "los primeros niveles" sin número, para que no haya que editarlas al cambiar este valor.

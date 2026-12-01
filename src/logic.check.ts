@@ -10,8 +10,8 @@ import { createHash } from 'node:crypto'
 import { EN } from './i18n.ts'
 import { STORIES } from './stories.ts'
 import { CHAIRS, CHARACTERS, FURNITURE, MAP, OBJECTS, ROUTES, SPAWN, WALLS, extraObjects, randomLayout } from './data.ts'
-import { FREE_LEVELS } from './config.ts'
-import { COUNTS, DEMO_COUNTS, LEVELS } from './levels.ts'
+import { EMAIL_LEVELS, FREE_LEVELS } from './config.ts'
+import { COUNTS, DEMO_COUNTS, LEVELS, UNLOCKED_COUNTS } from './levels.ts'
 import { FRESH, MAX_STARS, caught, steal, type Progress } from './progress.ts'
 import { PAD_BUTTON, applyPick, parseHostMessage, parsePadState, parsePick, parseToy, type Picks } from './padState.ts'
 import { coopZoom, MAX_ZOOM, box, canSee, rayDistance, resolveCircle, turnToward } from './logic.ts'
@@ -293,4 +293,5 @@ console.log('logic ok')
 // ---------- Ajustes (game.config.json) ----------
 
 assert.equal(DEMO_COUNTS.length, FREE_LEVELS, 'la demo tiene tantos niveles como freeLevels')
+assert.equal(UNLOCKED_COUNTS.length, FREE_LEVELS + EMAIL_LEVELS, 'la demo ampliada suma emailLevels')
 assert.ok(FREE_LEVELS >= 1 && FREE_LEVELS <= COUNTS.length, 'freeLevels entre 1 y el total de niveles')

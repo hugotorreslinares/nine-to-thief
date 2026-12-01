@@ -11,8 +11,8 @@ import { PRESALE_LIMIT } from './presale.ts'
 import { LITE, TOUCH, TV } from './device.ts'
 import { buildFigure, baseScale, idleFigure, loadModelFigure, reactFigure, setMask, swingLimbs } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
-import { FREE_LEVELS } from './config.ts'
-import { COUNTS, DEMO_COUNTS, LEVELS } from './levels.ts'
+import { EMAIL_LEVELS, FREE_LEVELS } from './config.ts'
+import { COUNTS, DEMO_COUNTS, LEVELS, UNLOCKED_COUNTS } from './levels.ts'
 import { track } from './track.ts'
 import { FRESH, MAX_STARS, caught, steal, type Progress } from './progress.ts'
 import { PlayError, fetchPresaleLeft, close, idle, joinWaitlist, open, register, report, sendFeedback, type Account } from './session.ts'
@@ -589,7 +589,19 @@ let phase: Phase = 'menu'
 /** Jugador del art toy; sin él se juega la demo, que no se guarda. */
 let account: Account | undefined
 let progress: Progress = FRESH
-let counts: readonly number[] = DEMO_COUNTS
+const UNLOCK_KEY = 'ntt-email-unlocked'
+/** Quien dejó su correo en este navegador juega los niveles extra de la demo. */
+function loadUnlocked(): boolean {
+  try {
+    return localStorage.getItem(UNLOCK_KEY) === '1'
+  } catch (err) {
+    console.warn('Sin acceso a localStorage', err)
+    return false
+  }
+}
+let unlocked = EMAIL_LEVELS > 0 && loadUnlocked()
+const demoCounts = (): readonly number[] => (unlocked ? UNLOCKED_COUNTS : DEMO_COUNTS)
+let counts: readonly number[] = demoCounts()
 let level = 1
 let cfg: LevelConfig = levelConfig(1)
 let npcs: Npc[] = []
@@ -744,9 +756,21 @@ ui.innerHTML = `
     <div id="bannerRank" class="text-xl text-emerald-400 md:text-2xl"></div>
     <button id="shareBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-emerald-500 px-5 py-2 text-xl">${t('COMPARTIR')}</button>
         ${PREORDER_URL ? `<button id="preorderBannerBtn" type="button" class="hidden cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-5 py-2 text-xl text-black [text-shadow:none]">${t('🛒 PREVENTA')}</button>` : ''}
+    <button id="unlockBannerBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-emerald-400 px-5 py-2 text-xl text-black [text-shadow:none]"></button>
     <button id="waitBannerBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-pink-500 px-5 py-2 text-xl">${t('🔔 QUIERO MI ART TOY')}</button>
     <div id="bannerHint" class="text-base text-neutral-300 md:text-xl"></div>
   </div>
+  <dialog id="unlock" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-emerald-400 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
+    <p class="font-gta mb-1 text-3xl text-emerald-400">${t('MÁS NIVELES')}</p>
+    <p class="mb-3 font-sans text-sm text-neutral-300">${t('Deja tu correo y juega {n} niveles más ahora mismo.', { n: EMAIL_LEVELS })}</p>
+    <form id="unlockForm" class="flex flex-col gap-2 font-sans">
+      <input id="unlockEmail" required type="email" maxlength="254" autocomplete="email" placeholder="${t('Tu correo')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
+      <label class="flex items-start gap-2 text-xs text-neutral-300"><input id="unlockConsent" required type="checkbox" class="mt-0.5" /><span>${t('Acepto recibir correos de Nine to Thief con novedades y ofertas del juego y del art toy. Puedo pedir que me borren cuando quiera.')}</span></label>
+      <p id="unlockStatus" class="min-h-5 text-sm text-neutral-300"></p>
+      <button id="unlockSend" class="font-gta cursor-pointer rounded bg-emerald-500 px-4 py-2 text-xl text-black disabled:opacity-50">${t('DESBLOQUEAR')}</button>
+      <button id="unlockClose" type="button" class="font-gta cursor-pointer rounded bg-neutral-700 px-4 py-1 text-lg text-white">${t('CERRAR')}</button>
+    </form>
+  </dialog>
   <dialog id="waitlist" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-pink-400 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
     <p class="font-gta mb-1 text-3xl text-pink-400">${t('LISTA DE ESPERA')}</p>
     <p class="mb-3 font-sans text-sm text-neutral-300">${t('Cada art toy es la llave de una partida completa de 10 niveles. Déjanos tu correo y te avisamos cuando salgan.')}</p>
@@ -884,6 +908,13 @@ const dom = {
   challenge: el<HTMLParagraphElement>('#challenge'),
   waitBtn: el<HTMLButtonElement>('#waitBtn'),
   waitBannerBtn: el<HTMLButtonElement>('#waitBannerBtn'),
+  unlockBannerBtn: el<HTMLButtonElement>('#unlockBannerBtn'),
+  unlock: el<HTMLDialogElement>('#unlock'),
+  unlockForm: el<HTMLFormElement>('#unlockForm'),
+  unlockEmail: el<HTMLInputElement>('#unlockEmail'),
+  unlockStatus: el<HTMLParagraphElement>('#unlockStatus'),
+  unlockSend: el<HTMLButtonElement>('#unlockSend'),
+  unlockClose: el<HTMLButtonElement>('#unlockClose'),
   preorderBtn: document.querySelector<HTMLButtonElement>('#preorderBtn'),
   preorderBannerBtn: document.querySelector<HTMLButtonElement>('#preorderBannerBtn'),
   preorder: document.querySelector<HTMLDialogElement>('#preorder'),
@@ -1137,7 +1168,7 @@ function onSaveFailed(err: unknown): void {
   close()
   account = undefined
   confirmed = undefined
-  counts = DEMO_COUNTS
+  counts = demoCounts()
   progress = FRESH
   showMenu()
   notify(t('Sesión terminada. Acerca tu art toy para continuar.'))
@@ -1375,6 +1406,32 @@ function openWaitlist(e: Event): void {
 dom.waitBtn.addEventListener('click', openWaitlist)
 dom.waitBannerBtn.addEventListener('click', openWaitlist)
 dom.waitClose.addEventListener('click', () => dom.waitlist.close())
+dom.unlockBannerBtn.addEventListener('click', (e) => {
+  e.stopPropagation()
+  dom.unlock.showModal()
+})
+dom.unlockClose.addEventListener('click', () => dom.unlock.close())
+dom.unlockForm.addEventListener('submit', (e) => {
+  e.preventDefault()
+  dom.unlockSend.disabled = true
+  joinWaitlist(dom.unlockEmail.value, lang, 'demo').then(() => {
+    unlocked = true
+    try {
+      localStorage.setItem(UNLOCK_KEY, '1')
+    } catch (err) {
+      console.warn('Sin acceso a localStorage', err)
+    }
+    track('demo_unlock')
+    counts = demoCounts()
+    dom.unlock.close()
+    dom.unlockSend.disabled = false
+    startLevel() // sigue con el primer nivel nuevo
+  }).catch((err: unknown) => {
+    console.error(err)
+    dom.unlockSend.disabled = false
+    dom.unlockStatus.textContent = err instanceof PlayError && err.status === 400 ? t('Revisa tu correo') : t('No se pudo guardar. Inténtalo de nuevo.')
+  })
+})
 dom.waitForm.addEventListener('submit', (e) => {
   e.preventDefault()
   dom.waitSend.disabled = true
@@ -1466,6 +1523,7 @@ function showBanner(title: string, color: string, text: string, hint: string): v
   shot = undefined
   dom.mugshot.classList.add('hidden')
   dom.waitBannerBtn.classList.add('hidden')
+  dom.unlockBannerBtn.classList.add('hidden')
   dom.preorderBannerBtn?.classList.add('hidden')
   dom.bannerRank.textContent = ''
   dom.shareBtn.textContent = t('COMPARTIR')
@@ -1629,6 +1687,10 @@ function win(): void {
     showBanner(t('DEMO SUPERADA'), 'text-yellow-300', t('Acerca tu art toy para jugar los 10 niveles y guardar tu partida.'), back)
     dom.waitBannerBtn.classList.remove('hidden')
     dom.preorderBannerBtn?.classList.remove('hidden')
+    if (!unlocked && EMAIL_LEVELS > 0) {
+      dom.unlockBannerBtn.textContent = t('📧 +{n} NIVELES GRATIS CON TU CORREO', { n: EMAIL_LEVELS })
+      dom.unlockBannerBtn.classList.remove('hidden')
+    }
   }
   // Título que entra con rebote y una segunda lluvia de confeti mientras se lee.
   if (!LITE) dom.bannerTitle.classList.add('pop-in')
@@ -2073,7 +2135,7 @@ dom.tvLinkForm.addEventListener('submit', (e) => {
 })
 
 addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || dom.waitlist.open || dom.preorder?.open) return // escribiendo, o con la lista de espera abierta
+  if (e.target instanceof HTMLInputElement || dom.waitlist.open || dom.unlock.open || dom.preorder?.open) return // escribiendo, o con la lista de espera abierta
   const id = keyId(e)
   // Jugando, las flechas y OK no deben mover el foco ni pulsar botones de la interfaz.
   if (phase === 'playing' && (id.startsWith('Arrow') || id === 'Enter')) e.preventDefault()
