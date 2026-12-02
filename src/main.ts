@@ -17,7 +17,7 @@ import { track } from './track.ts'
 import { FRESH, MAX_STARS, caught, steal, type Progress } from './progress.ts'
 import { PlayError, fetchPresaleLeft, close, idle, joinWaitlist, open, register, report, sendFeedback, type Account } from './session.ts'
 import { PAD_BUTTON, applyPick, type Picks } from './padState.ts'
-import { mugshotHtml, posterHtml } from './poster.ts'
+import { mugshotCaption, mugshotHtml, mugshotSrc, posterHtml } from './poster.ts'
 import qrcode from 'qrcode-generator'
 import { Remote, type RemoteStatus } from './remote.ts'
 import { sendToy } from './toyLink.ts'
@@ -1337,10 +1337,9 @@ if (challenge) {
 }
 
 /** Tarjeta para compartir: la foto de fichaje con el nombre del juego y su dirección debajo. */
-async function mugshotCard(svg: string): Promise<Blob> {
+async function mugshotCard(char: Character, capture: number): Promise<Blob> {
   const photo = new Image()
-  // Como imagen suelta el SVG necesita su espacio de nombres y un tamaño propio.
-  photo.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="900" '))}`
+  photo.src = mugshotSrc(char)
   await photo.decode()
   const card = document.createElement('canvas')
   card.width = 720
@@ -1350,7 +1349,12 @@ async function mugshotCard(svg: string): Promise<Blob> {
   ctx.fillStyle = '#0f1838'
   ctx.fillRect(0, 0, card.width, card.height)
   ctx.drawImage(photo, 0, 0, 720, 900)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.75)'
+  ctx.fillRect(0, 840, 720, 60)
   ctx.textAlign = 'center'
+  ctx.font = '36px Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif'
+  ctx.fillStyle = '#fff'
+  ctx.fillText(mugshotCaption(char, capture), 360, 884)
   ctx.font = '58px Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif'
   ctx.fillStyle = '#fde047'
   ctx.fillText('NINE TO THIEF', 360, 966)
@@ -1665,7 +1669,7 @@ function bust(reason: string, captured: boolean, culprit: Player = player): void
   const photo = mugshotHtml(culprit.char, progress.captures)
   dom.mugshot.innerHTML = photo
   dom.mugshot.classList.remove('hidden')
-  shot = mugshotCard(photo)
+  shot = mugshotCard(culprit.char, progress.captures)
   shot.catch((err: unknown) => console.error('No se pudo preparar la tarjeta', err))
   dom.shareBtn.classList.remove('hidden')
 }
