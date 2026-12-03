@@ -141,28 +141,8 @@ const figureOf = (c: Character): THREE.Group => {
 }
 for (const c of CHARACTERS) if (c.hero) setMask(figureOf(c), true) // el antifaz no se quita nunca
 
-/** Retratos para el menú, sacados con el mismo renderer antes de montar la escena. */
-function renderPortraits(): Map<string, string> {
-  const scene = new THREE.Scene()
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x777788, 2.4))
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5)
-  sun.position.set(3, 4, 2)
-  scene.add(sun)
-  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20)
-  cam.position.set(3.3, 1.5, 1.5)
-  cam.lookAt(0, 0.85, 0)
-  renderer.setSize(160, 160, false)
-  const out = new Map<string, string>()
-  for (const c of CHARACTERS) {
-    const fig = figureOf(c)
-    scene.add(fig)
-    renderer.render(scene, cam)
-    out.set(c.id, canvas.toDataURL())
-    scene.remove(fig)
-  }
-  return out
-}
-const portraits = renderPortraits()
+/** Retrato feliz del personaje para el menú: foto generada con IA (scripts/portraits.ts), la misma persona de su foto de fichaje. */
+const portraitSrc = (c: Character): string => `/portraits/${c.id}.jpg`
 
 const scene = new THREE.Scene()
 if (!LITE) scene.add(fx)
@@ -1056,7 +1036,7 @@ function renderMenu(): void {
   // Datos estáticos propios: no hay entrada de usuario en este HTML.
   dom.roster.innerHTML = rosterCards(own).map((c) => TV ? `
   <button data-id="${c.id}" class="flex cursor-pointer items-center gap-4 rounded-lg border-2 ${c.hero ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-2 text-left hover:border-yellow-300 hover:bg-neutral-800">
-    <img src="${portraits.get(c.id) ?? ''}" alt="${c.name}" class="size-20 shrink-0 md:size-28" />
+    <img src="${portraitSrc(c)}" alt="${c.name}" class="size-20 shrink-0 rounded-lg object-cover object-top md:size-28" />
     <span class="flex flex-col">
       <span class="text-3xl text-yellow-300">${c.name}</span>
       <span class="text-xl text-sky-300">${t(c.ability.name)}</span>
@@ -1066,7 +1046,7 @@ function renderMenu(): void {
   </button>` : `
   <button data-id="${c.id}" class="flex min-w-0 flex-1 cursor-pointer flex-col gap-3 rounded-lg border-2 ${c.hero ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-3 text-left hover:border-yellow-300 hover:bg-neutral-800">
     <span class="flex items-center gap-4">
-      <img src="${portraits.get(c.id) ?? ''}" alt="${c.name}" class="size-24 shrink-0 md:size-32" />
+      <img src="${portraitSrc(c)}" alt="${c.name}" class="size-24 shrink-0 rounded-lg object-cover object-top md:size-32" />
       <span class="flex flex-col">
         <span class="text-3xl text-yellow-300">${c.name}</span>
         <span class="text-xl text-sky-300">${t(c.ability.name)}</span>
