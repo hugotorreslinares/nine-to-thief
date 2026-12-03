@@ -212,7 +212,7 @@ function connect(code: string): void {
     c.on('open', () => {
       conn = c
       attempts = 0
-      status.textContent = t('Conectado ✓')
+      status.textContent = t('Conectado')
       send()
     })
     c.on('close', () => {

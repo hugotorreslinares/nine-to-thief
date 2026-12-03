@@ -74,7 +74,7 @@ export const CHARACTERS: readonly Character[] = [
   {
     id: 'bea', name: 'Bea', home: { x: 6, z: 1.1, dir: S }, desk: [6, 2.2, 2.4, 1.2],
     look: { skin: 0xd9a87c, hair: 0xb8b8c0, hairStyle: 'long', top: 0x5b2a86, bottom: 0x2b2b35, skirt: true, gear: ['earrings'] },
-    ability: { name: '¡Junta de emergencia!', text: 'Todos miran hacia la sala de reuniones 4 s.', cooldown: 18, effect: { kind: 'lure', radius: 10, seconds: 4, at: 'conference' } },
+    ability: { name: 'Junta de emergencia', text: 'Todos miran hacia la sala de reuniones 4 s.', cooldown: 18, effect: { kind: 'lure', radius: 10, seconds: 4, at: 'conference' } },
   },
   {
     id: 'marco', name: 'Marco', home: { x: 10.1, z: 10.2, dir: -S }, desk: desk(10.1, 9.2),

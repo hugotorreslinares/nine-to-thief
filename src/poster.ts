@@ -28,6 +28,6 @@ export function posterHtml(): string {
       <span class="font-title text-[min(6vw,8.5vh)] text-white ${outline}">NINE TO</span>
       <span class="font-title text-[min(14vw,20vh)] text-yellow-300 ${outline}">THIEF</span>
       <span class="mt-3 text-[min(2.8vw,3.8vh)] text-white ${outline}">${t('ROBA LA OFICINA SIN QUE TE VEAN')}</span>
-      <span class="mt-4 animate-pulse text-[min(2.6vw,3.4vh)] text-yellow-300 ${outline}">${TV ? t('OK PARA EMPEZAR') : t('ENTER O TOCA PARA EMPEZAR')}</span>
+      <span class="mt-4 text-[min(2.6vw,3.4vh)] text-yellow-300 ${outline}">${TV ? t('OK PARA EMPEZAR') : t('ENTER O TOCA PARA EMPEZAR')}</span>
     </div>`
 }

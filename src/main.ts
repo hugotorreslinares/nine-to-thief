@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import './style.css'
+import { icon } from './icons'
 import {
   CHAIRS, CHAIR_R, CHARACTERS, CONFERENCE, FURNITURE, LEVEL_SECONDS, MAP, OBJECTS, PATROL_ORDER, ROOMS, ROUTES, SPAWN, WALLS,
   COOP_EXTRA, awayCount, extraObjects, levelConfig, randomLayout, type Character, type Effect, type Furniture, type LevelConfig, type OfficeObject,
@@ -684,7 +685,7 @@ function headHtml(i: number): string {
   const color = i === 0 ? '#fde047' : '#67e8f9'
   return `
     <div id="head${i}" class="ink pointer-events-none absolute left-0 top-0 hidden flex-col items-center gap-1">
-      <div class="headPrompt animate-pulse rounded-lg border-2 border-black px-3 py-0.5 text-2xl text-black [text-shadow:none]" style="background:${color}"></div>
+      <div class="headPrompt rounded-lg border-2 border-black px-3 py-0.5 text-2xl text-black [text-shadow:none]" style="background:${color}"></div>
       <progress class="headGrab h-3 w-28" style="accent-color:${color}" max="1" value="0"></progress>
       <div class="text-xl leading-none" style="color:${color}">▼</div>
     </div>`
@@ -703,7 +704,7 @@ ui.innerHTML = `
       <div id="timer" class="text-4xl md:text-6xl"></div>
       <div class="flex gap-2">
         <button id="throwBtn" class="pointer-events-auto hidden cursor-pointer rounded border-2 border-black bg-yellow-400/90 px-3 py-1 text-sm text-black"></button>
-        <button id="zoomBtn" class="pointer-events-auto cursor-pointer rounded border-2 border-black bg-sky-500/80 px-3 py-1 text-sm">🔍 ${t('ZOOM')}</button>
+        <button id="zoomBtn" class="pointer-events-auto cursor-pointer rounded border-2 border-black bg-sky-500/80 px-3 py-1 text-sm">${icon('search')}${t('ZOOM')}</button>
         <button id="menuBtn" class="pointer-events-auto cursor-pointer rounded border-2 border-black bg-neutral-800/80 px-3 py-1 text-sm">${t('MENÚ')}</button>
       </div>
     </div>
@@ -736,9 +737,9 @@ ui.innerHTML = `
     <div id="bannerText" class="text-xl md:text-3xl"></div>
     <div id="bannerRank" class="text-xl text-emerald-400 md:text-2xl"></div>
     <button id="shareBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-emerald-500 px-5 py-2 text-xl">${t('COMPARTIR')}</button>
-        ${PREORDER_URL ? `<button id="preorderBannerBtn" type="button" class="hidden cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-5 py-2 text-xl text-black [text-shadow:none]">${t('🛒 PREVENTA')}</button>` : ''}
+        ${PREORDER_URL ? `<button id="preorderBannerBtn" type="button" class="hidden cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-5 py-2 text-xl text-black [text-shadow:none]">${icon('shopping-cart')}${t('PREVENTA')}</button>` : ''}
     <button id="unlockBannerBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-emerald-400 px-5 py-2 text-xl text-black [text-shadow:none]"></button>
-    <button id="waitBannerBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-pink-500 px-5 py-2 text-xl">${t('🔔 QUIERO MI ART TOY')}</button>
+    <button id="waitBannerBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-pink-500 px-5 py-2 text-xl">${icon('bell')}${t('QUIERO MI ART TOY')}</button>
     <div id="bannerHint" class="text-base text-neutral-300 md:text-xl"></div>
   </div>
   <dialog id="unlock" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-emerald-400 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
@@ -766,11 +767,11 @@ ui.innerHTML = `
     <img src="/toy.webp" alt="" class="mx-auto mb-2 h-44 w-auto" />
     <p class="font-gta mb-2 text-3xl text-yellow-300">${t('TU ART TOY DE NINE')}</p>
     <ul class="mb-3 flex flex-col gap-1.5 text-left font-sans text-sm text-neutral-200">
-      <li>${t('🧸 El art toy físico de Nine, con chip NFC')}</li>
-      <li>${t('🔓 Acércalo al celular y desbloquea los 10 niveles')}</li>
-      <li>${t('💾 Tu partida y tu progreso se guardan')}</li>
-      <li>${t('📺 Juega en la tele y de a dos con celulares')}</li>
-      <li>${t('📧 Te avisamos por correo cuándo llegará a tu casa')}</li>
+      <li>${icon('package')}${t('El art toy físico de Nine, con chip NFC')}</li>
+      <li>${icon('lock-open')}${t('Acércalo al celular y desbloquea los 10 niveles')}</li>
+      <li>${icon('save')}${t('Tu partida y tu progreso se guardan')}</li>
+      <li>${icon('tv')}${t('Juega en la tele y de a dos con celulares')}</li>
+      <li>${icon('mail')}${t('Te avisamos por correo cuándo llegará a tu casa')}</li>
     </ul>
     <p id="preorderLeft" class="font-gta mb-2 text-xl text-emerald-400"></p>
     <a id="preorderGo" href="${PREORDER_URL}" target="_blank" rel="noopener noreferrer" class="font-gta block cursor-pointer rounded bg-yellow-400 px-4 py-2 text-xl text-black">${t('CONTINUAR AL PAGO')}</a>
@@ -807,10 +808,10 @@ ui.innerHTML = `
     <p id="clears" class="ink hidden text-center text-base text-sky-300 md:text-xl"></p>
     <p id="challenge" class="ink hidden text-center text-lg text-pink-400 md:text-2xl"></p>
     <div class="flex flex-wrap items-center justify-center gap-2">
-      ${SUPPORT_URL ? `<a id="supportBtn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${t('💛 APÓYAME · $5.000')}</a>` : ''}
-      ${PREORDER_URL ? `<button id="preorderBtn" type="button" class="ink cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-4 py-2 text-lg text-black [text-shadow:none]">${t('🛒 PREVENTA')}</button>` : ''}
-      <button id="waitBtn" class="ink cursor-pointer rounded-lg border-2 border-yellow-300 bg-neutral-900 text-yellow-300 hover:bg-neutral-800 px-4 py-2 text-lg">${t('🔔 QUIERO MI ART TOY')}</button>
-      <button id="fbBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${t('💬 OPINIÓN')}</button>
+      ${SUPPORT_URL ? `<a id="supportBtn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('heart')}${t('APÓYAME · $5.000')}</a>` : ''}
+      ${PREORDER_URL ? `<button id="preorderBtn" type="button" class="ink cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-4 py-2 text-lg text-black [text-shadow:none]">${icon('shopping-cart')}${t('PREVENTA')}</button>` : ''}
+      <button id="waitBtn" class="ink cursor-pointer rounded-lg border-2 border-yellow-300 bg-neutral-900 text-yellow-300 hover:bg-neutral-800 px-4 py-2 text-lg">${icon('bell')}${t('QUIERO MI ART TOY')}</button>
+      <button id="fbBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('message-square')}${t('OPINIÓN')}</button>
       <button id="muteBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg"></button>
       <button id="langBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${lang === 'es' ? 'ENGLISH' : 'ESPAÑOL'}</button>
     </div>
@@ -824,9 +825,9 @@ ui.innerHTML = `
         <button id="signupBtn" class="font-gta cursor-pointer rounded bg-yellow-300 px-4 py-2 text-xl text-black disabled:opacity-50">${t('EMPEZAR A ROBAR')}</button>
       </form>
     </dialog>
-    <button id="tvLinkBtn" class="ink hidden cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${t('📺 JUGAR EN LA TELE')}</button>
+    <button id="tvLinkBtn" class="ink hidden cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('tv')}${t('JUGAR EN LA TELE')}</button>
     <dialog id="tvLink" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-      <p class="mb-1 text-3xl text-yellow-300">${t('📺 JUGAR EN LA TELE')}</p>
+      <p class="mb-1 text-3xl text-yellow-300">${icon('tv')}${t('JUGAR EN LA TELE')}</p>
       <p class="mb-3 font-sans text-sm text-neutral-300">${t('Abre la app en tu tele y escribe aquí el código de 5 letras que muestra en la pantalla de inicio.')}</p>
       <form id="tvLinkForm" class="flex gap-2 font-sans">
         <input id="tvLinkCode" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="${t('Código de la tele')}" class="w-32 rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-center text-xl tracking-widest text-white uppercase select-text" />
@@ -839,7 +840,7 @@ ui.innerHTML = `
     </dialog>
     <div class="flex flex-wrap items-center justify-center gap-2">
       <input id="nick" maxlength="12" autocomplete="nickname" placeholder="${t('Tu apodo para el tablón')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-900 px-3 py-2 font-sans text-base text-white select-text" />
-      <button id="boardBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${t('🏆 TABLÓN')}</button>
+      <button id="boardBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('trophy')}${t('TABLÓN')}</button>
     </div>
     <p id="nickStatus" class="min-h-5 font-sans text-sm text-neutral-300"></p>
     <dialog id="board" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
@@ -869,11 +870,11 @@ ui.innerHTML = `
     </div>
     <p class="ink text-center text-base text-neutral-300 md:text-lg">${pick('Palanca: moverse · mantén ROBAR · toca la habilidad para usarla', 'Flechas: moverse · mantén OK: robar · PLAY: habilidad · Atrás: menú', 'WASD / flechas: moverse · mantén E: robar · Q: habilidad · Esc: menú')}</p>
     <footer class="mt-4 flex w-full max-w-6xl flex-col items-center gap-3 border-t-2 border-neutral-700 pt-5 pb-6 text-center font-sans text-sm text-neutral-400">
-      <a href="https://www.instagram.com/mrmonomalo/" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 rounded-full border-2 border-black bg-linear-to-r from-fuchsia-600 via-rose-500 to-amber-400 px-4 py-2 text-base font-bold text-white hover:brightness-110">
+      <a href="https://www.instagram.com/mrmonomalo/" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 rounded-full border-2 border-neutral-600 bg-neutral-800 px-4 py-2 text-base font-bold text-white hover:border-yellow-300">
         <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
         ${t('Creado por @mrmonomalo')}
       </a>
-      <a href="/tv/" class="rounded-full border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-base font-bold text-white hover:brightness-110">📺 ${t('Descargar para Android TV')}</a>
+      <a href="/tv/" class="rounded-full border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-base font-bold text-white hover:brightness-110">${icon('tv')}${t('Descargar para Android TV')}</a>
       <p>${t('Un juego y una colección de art toys. Sígueme en Instagram para ver los próximos personajes.')}</p>
       <p class="text-xs text-neutral-500">
         ${t('Código abierto en')} <a href="https://github.com/hugotorreslinares/nine-to-thief" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline hover:text-sky-200">GitHub</a>
@@ -1002,8 +1003,8 @@ let clears = loadClears()
 
 function clearsText(): string {
   const list = (levels: readonly number[]): string => (levels.length > 0 ? levels.join(' ') : '—')
-  const line = `👤 ${t('Solo')}: ${list(clears.solo)} · 👥 ${t('De a dos')}: ${list(clears.duo)}`
-  return clears.solo.length > 0 && clears.duo.length === 0 ? `${line} · ${t('¡pruébalo de a dos!')}` : line
+  const line = `${t('Solo')}: ${list(clears.solo)} · ${t('De a dos')}: ${list(clears.duo)}`
+  return clears.solo.length > 0 && clears.duo.length === 0 ? `${line} · ${t('pruébalo de a dos')}` : line
 }
 
 /** Carrusel sin scroll: se pinta solo la página actual (3 personajes en pantalla ancha, 1 en celular). */
@@ -1248,10 +1249,10 @@ function reserveNick(): void {
   if (!name) return setNickStatus(t('Usa 1 a 12 letras, números, espacios, - o _'), 'text-red-400')
   setNickStatus(t('Comprobando…'), 'text-neutral-300')
   claimNick(name).then(() => {
-    if (dom.nick.value === typed) setNickStatus(t('✓ Apodo reservado para ti'), 'text-emerald-400')
+    if (dom.nick.value === typed) setNickStatus(t('Apodo reservado para ti'), 'text-emerald-400')
   }).catch((err: unknown) => {
     if (dom.nick.value !== typed) return
-    if (isTaken(err)) return setNickStatus(t('✗ Ese apodo ya es de otro jugador. Elige otro.'), 'text-red-400')
+    if (isTaken(err)) return setNickStatus(t('Ese apodo ya es de otro jugador. Elige otro.'), 'text-red-400')
     console.error(err)
     setNickStatus(t('No se pudo comprobar el apodo'), 'text-neutral-300')
   })
@@ -1278,7 +1279,7 @@ dom.boardBtn.addEventListener('click', () => {
       return li
     }))
     dom.boardMe.textContent = me ? t('Tú ({name}): puesto #{rank}, nivel {level}', { name: me.name, rank: me.rank, level: me.level })
-      : top.length === 0 ? t('Nadie todavía. ¡Sé el primero!') : ''
+      : top.length === 0 ? t('Nadie todavía. Sé el primero') : ''
   }).catch((err: unknown) => {
     console.error(err)
     dom.boardMe.textContent = t('Tablón no disponible ahora')
@@ -1363,7 +1364,7 @@ async function share(): Promise<void> {
     link.download = file.name
     link.click()
     URL.revokeObjectURL(link.href)
-    dom.shareBtn.textContent = t('¡IMAGEN GUARDADA!')
+    dom.shareBtn.textContent = t('IMAGEN GUARDADA')
     return navigator.clipboard.writeText(text)
   }
   const text = rank
@@ -1372,7 +1373,7 @@ async function share(): Promise<void> {
   const url = `${SHARE_URL}?reto=${bestLevel}.${bestSeconds}`
   if (navigator.share) return navigator.share({ text, url })
   await navigator.clipboard.writeText(`${text} ${url}`)
-  dom.shareBtn.textContent = t('¡COPIADO!')
+  dom.shareBtn.textContent = t('COPIADO')
 }
 
 dom.shareBtn.addEventListener('click', (e) => {
@@ -1421,7 +1422,7 @@ dom.waitForm.addEventListener('submit', (e) => {
   e.preventDefault()
   dom.waitSend.disabled = true
   joinWaitlist(dom.waitEmail.value, lang).then(() => {
-    dom.waitStatus.textContent = t('✓ Listo. Te avisaremos cuando salgan.')
+    dom.waitStatus.textContent = t('Listo. Te avisaremos cuando salgan.')
   }).catch((err: unknown) => {
     console.error(err)
     dom.waitSend.disabled = false
@@ -1458,7 +1459,7 @@ function renderPresale(left: number | undefined): void {
   }
   dom.preorderGo?.classList.toggle('hidden', soldOut)
   for (const opener of [dom.preorderBtn, dom.preorderBannerBtn]) {
-    if (opener) opener.textContent = soldOut ? t('🛒 AGOTADO') : t('🛒 PREVENTA')
+    if (opener) opener.innerHTML = icon('shopping-cart') + (soldOut ? t('AGOTADO') : t('PREVENTA'))
   }
 }
 
@@ -1479,7 +1480,7 @@ dom.fbForm.addEventListener('submit', (e) => {
   }
   dom.fbSend.disabled = true
   sendFeedback(rating, dom.fbText.value, dom.fbEmail.value, lang, dom.fbTrap.value).then(() => {
-    dom.fbStatus.textContent = t('✓ ¡Gracias por tu opinión!')
+    dom.fbStatus.textContent = t('Gracias por tu opinión')
     dom.fbText.value = ''
   }).catch((err: unknown) => {
     console.error(err)
@@ -1494,10 +1495,10 @@ function toggleMute(): void {
   } catch (err) {
     console.warn('Sin acceso a localStorage', err)
   }
-  dom.muteBtn.textContent = muted ? t('🔇 SIN SONIDO') : t('🔊 SONIDO')
+  dom.muteBtn.innerHTML = muted ? icon('volume-x') + t('SIN SONIDO') : icon('volume-2') + t('SONIDO')
   if (suspense && audio) suspense.gain.setTargetAtTime(!muted && players.some((q) => q.stealing) ? 0.22 : 0, audio.currentTime, 0.04)
 }
-dom.muteBtn.textContent = muted ? t('🔇 SIN SONIDO') : t('🔊 SONIDO')
+dom.muteBtn.innerHTML = muted ? icon('volume-x') + t('SIN SONIDO') : icon('volume-2') + t('SONIDO')
 dom.muteBtn.addEventListener('click', toggleMute)
 dom.throwBtn.addEventListener('click', () => throwDecoy())
 dom.langBtn.addEventListener('click', () => setLang(lang === 'es' ? 'en' : 'es'))
@@ -1671,13 +1672,13 @@ function win(): void {
   const more = pick('Toca para seguir', 'OK: siguiente nivel', 'ENTER: siguiente nivel')
   const back = pick('Toca para volver al menú', 'OK: volver al menú', 'ENTER: volver al menú')
   if (!finished()) showBanner('MISSION PASSED!', 'text-yellow-300', t('Nivel {level} superado con {s} s de sobra', { level, s: spare }), more)
-  else if (account) showBanner(t('¡OFICINA VACÍA!'), 'text-yellow-300', t('Te lo robaste todo. No queda nada.'), back)
+  else if (account) showBanner(t('OFICINA VACÍA'), 'text-yellow-300', t('Te lo robaste todo. No queda nada.'), back)
   else {
     showBanner(t('DEMO SUPERADA'), 'text-yellow-300', t('Acerca tu art toy para jugar los 10 niveles y guardar tu partida.'), back)
     dom.waitBannerBtn.classList.remove('hidden')
     dom.preorderBannerBtn?.classList.remove('hidden')
     if (!unlocked && EMAIL_LEVELS > 0) {
-      dom.unlockBannerBtn.textContent = t('📧 +{n} NIVELES GRATIS CON TU CORREO', { n: EMAIL_LEVELS })
+      dom.unlockBannerBtn.innerHTML = icon('mail') + t('+{n} NIVELES GRATIS CON TU CORREO', { n: EMAIL_LEVELS })
       dom.unlockBannerBtn.classList.remove('hidden')
     }
   }
@@ -1686,7 +1687,7 @@ function win(): void {
   setTimeout(() => {
     if (!LITE && phase === 'won') burstConfetti(fxPoint.set(player.x, 0, player.z))
   }, 600)
-  if (challenge && (level > challenge.level || (level === challenge.level && spare > challenge.seconds))) dom.bannerTitle.textContent = t('¡Reto superado!')
+  if (challenge && (level > challenge.level || (level === challenge.level && spare > challenge.seconds))) dom.bannerTitle.textContent = t('Reto superado')
   reportWin()
 }
 
@@ -1702,7 +1703,7 @@ function devour(p: Player, range: number, wait: number): void {
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
   if (!prey) return notify(t('No hay nadie al alcance'))
   const witnessed = npcs.some((n) => n !== prey && canSee({ x: n.x, z: n.z, dir: n.dir, range: cfg.range * (p.char.visibility ?? 1) * (n.blindT > 0 ? n.blindK : 1), halfAngle: cfg.halfAngle }, p, SIGHT))
-  if (witnessed) return notify(t('¡Hay testigos!'))
+  if (witnessed) return notify(t('Hay testigos'))
   p.cooldown = wait
   devoured.add(prey)
   npcs = npcs.filter((n) => n !== prey)
@@ -1713,7 +1714,7 @@ function devour(p: Player, range: number, wait: number): void {
   tone(80, 0, 0.45, 'sawtooth', 0.14)
   tone(60, 0.12, 0.4, 'square', 0.1)
   if (!LITE) burstSparks(fxPoint.set(prey.x, 0.6, prey.z))
-  notify(t('¡{name} desapareció!', { name: prey.char.name }))
+  notify(t('{name} desapareció', { name: prey.char.name }))
 }
 
 /** Vigilantes convertidos en ladrones: caminan hacia un objeto, lo roban y suman al progreso del nivel. */
@@ -1973,8 +1974,8 @@ function padStatus(status: RemoteStatus, connected: number): void {
   const text = status === 'connecting' ? t('Preparando el mando…')
     : status === 'offline' ? t('Mando por celular no disponible')
     : connected === 0 ? t('Escanea con tu celular para controlar')
-    : connected === 1 ? t('Jugador 1 conectado ✓ Otro celular puede unirse para jugar de a dos')
-    : t('Jugadores 1 y 2 conectados ✓')
+    : connected === 1 ? t('Jugador 1 conectado Otro celular puede unirse para jugar de a dos')
+    : t('Jugadores 1 y 2 conectados')
   for (const box of Object.values(padBoxes)) {
     const label = box.querySelector('.padText')
     if (label) label.textContent = text
@@ -2116,7 +2117,7 @@ dom.tvLinkForm.addEventListener('submit', (e) => {
   if (!tagCode) return
   dom.tvLinkStatus.textContent = t('Enviando…')
   sendToy(dom.tvLinkCode.value.trim().toUpperCase(), tagCode).then(() => {
-    dom.tvLinkStatus.textContent = t('Enviado: mira la tele ✓')
+    dom.tvLinkStatus.textContent = t('Enviado: mira la tele')
   }).catch((err: unknown) => {
     console.error(err)
     dom.tvLinkStatus.textContent = err instanceof Error && err.message === 'not-found' ? t('No hay ninguna tele con ese código') : t('No se pudo enviar')
@@ -2284,10 +2285,10 @@ function runEvent(): void {
     }
     npcs = npcs.filter((n) => !inMeeting.includes(n))
     meetingEnd = clock + MEETING_SECONDS
-    notify(t('📅 Reunión: varios se fueron a la sala. ¡Aprovecha!'))
+    notify(t('Reunión: varios se fueron a la sala. Aprovecha'))
   } else {
     for (const n of npcs) Object.assign(n, { blindT: 8, blindK: 0.35 })
-    notify(t('⚡ Apagón: casi no ven. ¡Aprovecha!'))
+    notify(t('Apagón: casi no ven. Aprovecha'))
   }
 }
 
@@ -2432,7 +2433,7 @@ function update(dt: number): void {
   }
 
   for (const { p, grabbing } of plans) p.grab = grabbing ? p.grab + dt / (BASE_GRAB * (p.char.grabTime ?? 1)) : 0
-  if (caughtBy) return bust(t('¡{name} te vio robando!', { name: caughtBy.npc.char.name }), true, caughtBy.by)
+  if (caughtBy) return bust(t('{name} te vio robando', { name: caughtBy.npc.char.name }), true, caughtBy.by)
   for (const { p, target } of plans) {
     if (!target || p.grab < 1) continue
     p.grab = 0
@@ -2484,7 +2485,7 @@ function drawHint(): void {
 function drawHud(): void {
   dom.count.textContent = `${total - items.length} / ${total}`
   dom.throwBtn.classList.toggle('hidden', decoys === 0)
-  dom.throwBtn.textContent = `🎯 ${t('LANZAR')} ×${decoys}${TV ? '' : ' (F)'}`
+  dom.throwBtn.innerHTML = `${icon('target')}${t('LANZAR')} ×${decoys}${TV ? '' : ' (F)'}`
   drawHint()
   const secs = Math.max(0, Math.ceil(timeLeft))
   dom.timer.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
