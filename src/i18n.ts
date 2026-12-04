@@ -60,6 +60,8 @@ export const EN: Readonly<Record<string, string>> = {
   'MANTÉN OK PARA ROBAR': 'HOLD OK TO STEAL',
   'PLAY · LISTA': 'PLAY · READY',
   'OK PARA EMPEZAR': 'PRESS OK TO START',
+  JUGAR: 'PLAY',
+  'MODO TERROR': 'HORROR MODE',
   'ROBA LA OFICINA SIN QUE TE VEAN': 'STEAL THE OFFICE WITHOUT GETTING CAUGHT',
   'Preparando el mando…': 'Getting the controller ready…',
   'Escanea con tu celular para controlar': 'Scan with your phone to play',

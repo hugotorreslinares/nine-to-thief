@@ -2273,6 +2273,23 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('keyup', (e) => keys.delete(keyId(e)))
 dom.poster.addEventListener('click', confirm)
+// Los dos botones de la portada eligen la versión: la del modo actual empieza ya; la otra recarga con (o sin) ?modo=terror y salta la portada.
+const SKIP_POSTER_KEY = 'office-theft-skip-poster'
+for (const [id, horror] of [['playNormal', false], ['playHorror', true]] as const) {
+  document.getElementById(id)?.addEventListener('click', (e) => {
+    e.stopPropagation()
+    if (horror === HORROR) return confirm()
+    const url = new URL(location.href)
+    if (horror) url.searchParams.set('modo', 'terror')
+    else url.searchParams.delete('modo')
+    sessionStorage.setItem(SKIP_POSTER_KEY, '1')
+    location.assign(url)
+  })
+}
+if (sessionStorage.getItem(SKIP_POSTER_KEY)) {
+  sessionStorage.removeItem(SKIP_POSTER_KEY)
+  setTimeout(confirm, 0)
+}
 addEventListener('blur', () => keys.clear())
 
 const held = (...codes: string[]): number => (codes.some((c) => keys.has(c)) ? 1 : 0)

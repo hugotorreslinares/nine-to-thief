@@ -28,6 +28,13 @@ export function posterHtml(): string {
       <span class="font-title text-[min(6vw,8.5vh)] text-white ${outline}">NINE TO</span>
       <span class="font-title text-[min(14vw,20vh)] text-yellow-300 ${outline}">THIEF</span>
       <span class="mt-3 text-[min(2.8vw,3.8vh)] text-white ${outline}">${t('ROBA LA OFICINA SIN QUE TE VEAN')}</span>
-      <span class="mt-4 text-[min(2.6vw,3.4vh)] text-yellow-300 ${outline}">${TV ? t('OK PARA EMPEZAR') : t('ENTER O TOCA PARA EMPEZAR')}</span>
+      ${
+        TV
+          ? `<span class="mt-4 text-[min(2.6vw,3.4vh)] text-yellow-300 ${outline}">${t('OK PARA EMPEZAR')}</span>`
+          : `<div class="mt-5 flex gap-3 text-[min(2.6vw,3.4vh)] leading-none">
+        <button id="playNormal" class="pointer-events-auto cursor-pointer rounded-lg border-[3px] border-black bg-yellow-300 px-[1.2em] py-[0.5em] text-black transition hover:bg-yellow-200">${t('JUGAR')}</button>
+        <button id="playHorror" class="pointer-events-auto cursor-pointer rounded-lg border-[3px] border-black bg-neutral-900 px-[1.2em] py-[0.5em] text-red-300 transition hover:bg-neutral-800">${t('MODO TERROR')}</button>
+      </div>`
+      }
     </div>`
 }
