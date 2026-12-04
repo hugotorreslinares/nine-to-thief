@@ -1,9 +1,10 @@
 import * as THREE from 'three'
+import { LITE } from './device.ts'
 
 /** Lado aproximado de cada "pixel de arte" en pixeles de pantalla; cambia con el tamaño de la ventana. */
-const ART_PIXELS_TALL = 320
+const ART_PIXELS_TALL = LITE ? 270 : 480
 /** Niveles por canal de color: pocos colores dan el aire de paleta limitada. */
-const LEVELS = 9
+const LEVELS = 12
 /** Diferencia de profundidad que se considera borde de un objeto. */
 const EDGE = 0.0016
 

@@ -14,7 +14,7 @@ export interface Piece {
   readonly color: number
 }
 
-const SIDES = LITE ? 6 : PIXEL ? 12 : 8
+const SIDES = LITE ? 6 : PIXEL ? 16 : 8
 const HEAD_N = 12
 
 // ---------- Utilidades de malla ----------
