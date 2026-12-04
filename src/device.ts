@@ -9,3 +9,6 @@ export const LITE = TV
 
 /** ?modo=terror: oficina a oscuras, linterna en la mano y música inquietante. */
 export const HORROR = new URLSearchParams(location.search).get('modo') === 'terror'
+
+/** ?estilo=pixel: la escena se dibuja a baja resolución, con paleta reducida y contorno, como pixel art. */
+export const PIXEL = new URLSearchParams(location.search).get('estilo') === 'pixel'

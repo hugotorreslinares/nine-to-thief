@@ -8,7 +8,8 @@ import {
 import { bakeChildren, mergeColored } from './bake.ts'
 import { loadClears, markCleared } from './clears.ts'
 import { SUPPORT_URL } from './preorder.ts'
-import { HORROR, LITE, TOUCH, TV } from './device.ts'
+import { PixelPass } from './pixel.ts'
+import { PIXEL, HORROR, LITE, TOUCH, TV } from './device.ts'
 import { buildFigure, baseScale, idleFigure, loadPersonFigure, reactFigure, setMask, swingLimbs, updateModels } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { SPEED_BONUS_PERCENT } from './config.ts'
@@ -128,7 +129,8 @@ const canvas = el<HTMLCanvasElement>('#game')
 const probe = document.createElement('canvas').getContext('webgl2')
 const hasWebGL2 = probe !== null
 probe?.getExtension('WEBGL_lose_context')?.loseContext() // el sondeo no debe gastar uno de los pocos contextos del navegador
-const renderer = new (hasWebGL2 ? THREE.WebGLRenderer : THREE.WebGL1Renderer)({ canvas, antialias: !LITE, alpha: true })
+const renderer = new (hasWebGL2 ? THREE.WebGLRenderer : THREE.WebGL1Renderer)({ canvas, antialias: !LITE && !PIXEL, alpha: true })
+const pixelPass = PIXEL ? new PixelPass(renderer) : undefined
 renderer.shadowMap.enabled = !LITE
 renderer.shadowMap.autoUpdate = false // las sombras se redibujan una de cada dos veces (ver frame)
 
@@ -193,8 +195,9 @@ function applyView(): void {
 
 function resize(): void {
   applyView()
-  renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio, 1.5)) // la GPU de la tele no da para 1080p
+  renderer.setPixelRatio(LITE || PIXEL ? 1 : Math.min(devicePixelRatio, 1.5)) // la GPU de la tele no da para 1080p
   renderer.setSize(innerWidth, innerHeight, false)
+  pixelPass?.setSize(innerWidth, innerHeight)
 }
 addEventListener('resize', resize)
 resize()
@@ -2632,7 +2635,8 @@ function frame(now: number): void {
   camera.position.y += (Math.random() - 0.5) * shake
   if (phase !== 'menu' || frameCount % 2 === 0) {
     renderer.shadowMap.needsUpdate = HORROR || frameCount % 2 === 0 // la linterna se mueve: sus sombras se redibujan siempre
-    renderer.render(scene, camera)
+    if (pixelPass) pixelPass.render(scene, camera)
+    else renderer.render(scene, camera)
   }
   camera.position.x = camX
   camera.position.y = camY
