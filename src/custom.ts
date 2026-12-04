@@ -144,6 +144,7 @@ export function parseDraft(raw: unknown, powers: readonly string[]): Draft | und
 }
 
 export function readDraft(powers: readonly string[]): Draft | undefined {
+  if (typeof localStorage === 'undefined') return undefined // pruebas en Node: no hay almacenamiento
   try {
     const text = localStorage.getItem(KEY)
     return text ? parseDraft(JSON.parse(text), powers) : undefined
