@@ -404,7 +404,6 @@ const isMale = (look: Look): boolean => !look.skirt && look.hairStyle !== 'long'
 
 // ---------- Cuerpo ----------
 
-const WAIST = 0.93
 const HIP_Y = 0.8
 const SHOULDER_Y = 1.19
 
@@ -412,18 +411,22 @@ interface Dims {
   readonly wide: number
 }
 
-/** Torso de los hombros a la cadera (la piel queda tapada por la ropa, pero define el volumen). */
+/** Torso de la cadera a los hombros: cintura marcada, pecho, línea de hombros y caída del trapecio hacia el cuello. */
 const torsoSections = (wide: number, grow = 0): Section[] => [
-  { y: 0.84, rx: 0.135 * wide + grow, rz: 0.2 * wide + grow, cx: 0 },
-  { y: WAIST, rx: 0.118 * wide + grow, rz: 0.178 * wide + grow, cx: 0 },
-  { y: 1.08, rx: 0.138 * wide + grow, rz: 0.222 * wide + grow, cx: 0.008 }, // pecho
-  { y: 1.19, rx: 0.12 * wide + grow, rz: 0.248 * wide + grow, cx: 0 }, // hombros
-  { y: 1.25, rx: 0.07 + grow, rz: 0.1 + grow, cx: 0 },
+  { y: 0.8, rx: 0.13 * wide + grow, rz: 0.19 * wide + grow }, // cadera
+  { y: 0.87, rx: 0.124 * wide + grow, rz: 0.178 * wide + grow },
+  { y: 0.95, rx: 0.108 * wide + grow, rz: 0.158 * wide + grow }, // cintura
+  { y: 1.03, rx: 0.118 * wide + grow, rz: 0.178 * wide + grow },
+  { y: 1.11, rx: 0.136 * wide + grow, rz: 0.2 * wide + grow, cx: 0.01 }, // pecho
+  { y: 1.17, rx: 0.12 * wide + grow, rz: 0.21 * wide + grow }, // línea de hombros
+  { y: 1.215, rx: 0.088 + grow, rz: 0.15 + grow }, // trapecio
+  { y: 1.25, rx: 0.062 + grow, rz: 0.085 + grow },
 ]
 
 const NECK: readonly Section[] = [
-  { y: 1.22, rx: 0.062, rz: 0.062 },
-  { y: 1.31, rx: 0.056, rz: 0.056, cx: 0.01 },
+  { y: 1.2, rx: 0.068, rz: 0.068 },
+  { y: 1.27, rx: 0.056, rz: 0.056, cx: 0.005 },
+  { y: 1.315, rx: 0.054, rz: 0.054, cx: 0.014 },
 ]
 
 function bodyPieces(look: Look, { wide }: Dims): Piece[] {
@@ -440,7 +443,7 @@ function bodyPieces(look: Look, { wide }: Dims): Piece[] {
   // Prenda de arriba: chaqueta (formal) o camisa, con dobladillo en pliegues y cuello propio.
   const shirt = torsoSections(wide, 0.012)
   const first = shirt[0] as Section
-  add(loft([{ ...first, y: 0.74, zig: 0.035 }, ...shirt.slice(0, 4)], { n: SIDES * 2 }), look.top)
+  add(loft([{ ...first, y: 0.72, zig: 0.035 }, ...shirt], { n: SIDES * 2 }), look.top)
   add(loft([{ y: 1.2, rx: 0.088, rz: 0.108, zig: 0.06 }, { y: 1.265, rx: 0.07, rz: 0.088, cx: 0.005 }], { n: SIDES, top: false, bottom: false }), formal ? SHIRT : look.top) // cuello
 
   const front = (y: number): number => frontAt(shirt, y) + 0.004
@@ -463,7 +466,7 @@ function bodyPieces(look: Look, { wide }: Dims): Piece[] {
     add(loft([{ y: 0.9, rx: 0.13, rz: 0.19, zig: 0.02 }, { y: 0.72, rx: 0.2, rz: 0.26, zig: 0.08 }, { y: 0.5, rx: 0.25, rz: 0.31, zig: 0.12 }], { n: 12, top: false }), look.bottom)
   } else {
     // Pantalón con la cadera ancha.
-    add(loft([{ y: 0.66, rx: 0.13 * wide, rz: 0.195 * wide }, { y: 0.84, rx: 0.138 * wide, rz: 0.204 * wide }], { n: SIDES * 2, top: false }), look.bottom)
+    add(loft([{ y: 0.66, rx: 0.125 * wide, rz: 0.185 * wide }, { y: 0.74, rx: 0.136 * wide, rz: 0.2 * wide }, { y: 0.84, rx: 0.132 * wide, rz: 0.19 * wide }], { n: SIDES * 2, top: false }), look.bottom)
   }
 
   // Accesorios del cuerpo.
@@ -517,11 +520,12 @@ function legPieces(look: Look): Limb {
   // Zapato: puntera adelante, talón detrás, suela plana.
   const shoe = loft(
     [
-      { y: -0.8, cx: 0.045, rx: 0.125, rz: 0.058 },
-      { y: -0.75, cx: 0.04, rx: 0.115, rz: 0.058 },
-      { y: -0.69, cx: 0.0, rx: 0.058, rz: 0.05 },
+      { y: -0.8, cx: 0.05, rx: 0.13, rz: 0.054 },
+      { y: -0.775, cx: 0.048, rx: 0.128, rz: 0.062 }, // suela y puntera
+      { y: -0.735, cx: 0.036, rx: 0.1, rz: 0.058 }, // empeine
+      { y: -0.69, cx: 0.0, rx: 0.058, rz: 0.05 }, // tobillo
     ],
-    { n: 6 },
+    { n: 8 },
   )
   lower.push({ geo: shoe, color: 0x1a1a1a })
   return { upper: [{ geo: loft(thigh, { n: SIDES }), color: cloth }], lower }
@@ -562,12 +566,13 @@ function armPieces(look: Look, side: number): Limb {
   lower.push({
     geo: loft(
       [
-        { y: -0.55, rx: 0.034, rz: 0.044 },
-        { y: -0.6, rx: 0.03, rz: 0.052 },
-        { y: -0.66, rx: 0.022, rz: 0.044 },
-        { y: -0.685, rx: 0.012, rz: 0.022 },
+        { y: -0.55, rx: 0.034, rz: 0.042 }, // muñeca
+        { y: -0.585, rx: 0.036, rz: 0.054 }, // palma
+        { y: -0.62, rx: 0.032, rz: 0.054 }, // nudillos
+        { y: -0.665, rx: 0.026, rz: 0.046 }, // dedos
+        { y: -0.7, rx: 0.016, rz: 0.03 }, // yemas
       ],
-      { n: 6, top: false },
+      { n: 8, top: false },
     ),
     color: look.skin,
   })
@@ -798,6 +803,6 @@ export function buildParts(look: Look): Parts {
     hipY: HIP_Y,
     shoulderY: SHOULDER_Y,
     legZ: 0.098 * wide,
-    armZ: 0.255 * wide + 0.03,
+    armZ: 0.222 * wide + 0.03,
   }
 }
