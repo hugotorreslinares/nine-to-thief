@@ -6,3 +6,6 @@ export const TV = !TOUCH && (/Android/i.test(navigator.userAgent) || new URLSear
 
 /** GPU débil (los televisores baratos traen Mali-470): menos polígonos, materiales simples y sin sombras. */
 export const LITE = TV
+
+/** ?modo=terror: oficina a oscuras, linterna en la mano y música inquietante. */
+export const HORROR = new URLSearchParams(location.search).get('modo') === 'terror'

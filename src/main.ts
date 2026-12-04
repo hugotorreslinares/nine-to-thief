@@ -9,7 +9,7 @@ import { bakeChildren, mergeColored } from './bake.ts'
 import { loadClears, markCleared } from './clears.ts'
 import { PREORDER_URL, SUPPORT_URL } from './preorder.ts'
 import { PRESALE_LIMIT } from './presale.ts'
-import { LITE, TOUCH, TV } from './device.ts'
+import { HORROR, LITE, TOUCH, TV } from './device.ts'
 import { buildFigure, baseScale, idleFigure, loadModelFigure, loadPersonFigure, reactFigure, setMask, swingLimbs, updateModels } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { EMAIL_LEVELS, FREE_LEVELS, SPEED_BONUS_PERCENT } from './config.ts'
@@ -158,16 +158,16 @@ const portraitSrc = (c: Character): string => `/portraits/${c.id}.jpg`
 const scene = new THREE.Scene()
 if (!LITE) scene.add(fx)
 // En la tele (GPU débil) el fondo es un color opaco: sin degradado ni viñeta de CSS que componer encima del canvas.
-if (LITE) {
-  scene.background = new THREE.Color(0x15161c)
+if (LITE || HORROR) {
+  scene.background = new THREE.Color(HORROR ? 0x010102 : 0x15161c)
   document.getElementById('vignette')?.remove()
 }
 // Sin fondo propio: el canvas es transparente y detrás va el degradado de la página (ver index.html).
-scene.add(new THREE.HemisphereLight(0xfff6ea, 0x7f8399, 1.7)) // cielo cálido, rebote frío
-const sun = new THREE.DirectionalLight(0xfff2dd, 2)
+scene.add(HORROR ? new THREE.HemisphereLight(0x5a6a8c, 0x07070b, 0.16) : new THREE.HemisphereLight(0xfff6ea, 0x7f8399, 1.7)) // cielo cálido, rebote frío
+const sun = new THREE.DirectionalLight(0xfff2dd, HORROR ? 0 : 2)
 sun.position.set(MAP.w / 2 - 10, 26, MAP.d / 2 + 9)
 sun.target.position.set(MAP.w / 2, 0, MAP.d / 2)
-sun.castShadow = !LITE
+sun.castShadow = !LITE && !HORROR
 sun.shadow.mapSize.setScalar(1024)
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 })
 scene.add(sun, sun.target)
@@ -613,6 +613,49 @@ const player = players[0]
 /** Quienes juegan el nivel en curso: solo el jugador 1, o los dos si hay dos celulares conectados. */
 let crew: readonly Player[] = [player]
 
+// ---------- Linterna (modo terror) ----------
+
+interface Torch {
+  readonly beam: THREE.SpotLight
+  readonly halo: THREE.PointLight
+  readonly body: THREE.Mesh
+}
+/** Una linterna por jugador: foco que alumbra hacia donde mira, un resplandor mínimo alrededor y el cuerpo de la linterna en la mano. */
+const torches: readonly Torch[] = HORROR
+  ? players.map(() => {
+      const beam = new THREE.SpotLight(0xfff0cc, 260, 14, 0.5, 0.75, 1.3)
+      beam.castShadow = !LITE
+      beam.shadow.mapSize.setScalar(1024)
+      beam.shadow.bias = -0.002
+      const halo = new THREE.PointLight(0x8a93b8, 3, 3.2, 2)
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 8).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd9d6c8 }))
+      scene.add(beam, beam.target, halo, body)
+      return { beam, halo, body }
+    })
+  : []
+
+/** Coloca cada linterna en la mano de su jugador, apuntando hacia donde mira, y apaga la de quien no juega. */
+function updateTorches(): void {
+  players.forEach((p, i) => {
+    const torch = torches[i]
+    if (!torch) return
+    const on = phase === 'playing' && crew.includes(p)
+    torch.beam.visible = on
+    torch.halo.visible = on
+    torch.body.visible = on
+    if (!on) return
+    const cos = Math.cos(p.dir)
+    const sin = Math.sin(p.dir)
+    // Un leve bamboleo, como una mano que camina.
+    const sway = Math.sin(clock * 2.3 + i) * 0.12
+    torch.body.position.set(p.x + cos * 0.45 - sin * 0.25, 0.85, p.z + sin * 0.45 + cos * 0.25)
+    torch.body.rotation.y = -p.dir
+    torch.beam.position.copy(torch.body.position)
+    torch.beam.target.position.set(p.x + Math.cos(p.dir + sway * 0.4) * 4.5, 0, p.z + Math.sin(p.dir + sway * 0.4) * 4.5)
+    torch.halo.position.set(p.x, 1.2, p.z)
+  })
+}
+
 // ---------- Sonido ----------
 
 let audio: AudioContext | undefined
@@ -672,6 +715,84 @@ function makeSuspense(ctx: AudioContext): GainNode {
     lfo('square', 1.5, hz * 0.029, voice.frequency) // mi ↔ fa
   }
   return master
+}
+
+/** Volumen de la música del modo terror; solo existe con ?modo=terror. */
+let dread: GainNode | undefined
+const DREAD_VOLUME = 0.045
+
+/** Zumbido grave que late despacio, un silbido agudo que vibra desafinado y, de vez en cuando, un crujido lejano. Muy tenue. */
+function makeDread(ctx: AudioContext): GainNode {
+  const master = ctx.createGain()
+  master.gain.value = 0
+  master.connect(ctx.destination)
+  const low = ctx.createBiquadFilter()
+  low.type = 'lowpass'
+  low.frequency.value = 220
+  low.connect(master)
+  for (const hz of [49, 49.7, 73.4]) {
+    const osc = ctx.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.value = hz
+    osc.connect(low)
+    osc.start()
+  }
+  const sweep = ctx.createOscillator()
+  const sweepDepth = ctx.createGain()
+  sweep.frequency.value = 0.07
+  sweepDepth.gain.value = 110
+  sweep.connect(sweepDepth).connect(low.frequency)
+  sweep.start()
+  // Silbido agudo: dos senos a un tritono con vibrato lento.
+  const whistle = ctx.createGain()
+  whistle.gain.value = 0.05
+  whistle.connect(master)
+  for (const hz of [1318, 1864]) {
+    const osc = ctx.createOscillator()
+    const vibrato = ctx.createOscillator()
+    const vibratoDepth = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.value = hz
+    vibrato.frequency.value = 0.31
+    vibratoDepth.gain.value = hz * 0.012
+    vibrato.connect(vibratoDepth).connect(osc.frequency)
+    osc.connect(whistle)
+    osc.start()
+    vibrato.start()
+  }
+  const breath = ctx.createOscillator()
+  const breathDepth = ctx.createGain()
+  breath.frequency.value = 0.09
+  breathDepth.gain.value = 0.045
+  breath.connect(breathDepth).connect(whistle.gain)
+  breath.start()
+  const creak = (): void => {
+    if (!muted) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(140, ctx.currentTime)
+      osc.frequency.exponentialRampToValueAtTime(55, ctx.currentTime + 1.6)
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+      gain.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 0.4)
+      gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 1.6)
+      osc.connect(low)
+      low.connect(master)
+      osc.connect(gain).connect(master)
+      osc.start()
+      osc.stop(ctx.currentTime + 1.7)
+    }
+    setTimeout(creak, 9000 + Math.random() * 14000)
+  }
+  setTimeout(creak, 6000)
+  return master
+}
+
+/** Pone o quita la música del modo terror según el silencio. */
+function syncDread(): void {
+  if (!HORROR || !audio) return
+  dread ??= makeDread(audio)
+  dread.gain.setTargetAtTime(muted ? 0 : DREAD_VOLUME, audio.currentTime, 0.3)
 }
 
 /** Antifaz y música: puestos mientras roba, fuera en cuanto suelta. */
@@ -1095,6 +1216,7 @@ function beginGame(chosen: Character): void {
     return
   }
   audio ??= new AudioContext()
+  syncDread()
   relayout() // cada partida nueva reparte los objetos en otros sitios
   player.char = chosen
   if (account) progress = { ...progress, char: progress.char ?? chosen.id }
@@ -1507,6 +1629,7 @@ function toggleMute(): void {
   }
   dom.muteBtn.innerHTML = muted ? icon('volume-x') + t('SIN SONIDO') : icon('volume-2') + t('SONIDO')
   if (suspense && audio) suspense.gain.setTargetAtTime(!muted && players.some((q) => q.stealing) ? 0.22 : 0, audio.currentTime, 0.04)
+  syncDread()
 }
 dom.muteBtn.innerHTML = muted ? icon('volume-x') + t('SIN SONIDO') : icon('volume-2') + t('SONIDO')
 dom.muteBtn.addEventListener('click', toggleMute)
@@ -2405,6 +2528,8 @@ function update(dt: number): void {
     p.ring.material.color.set(p.cloakT > 0 ? 0xffffff : p.color)
   }
 
+  updateTorches()
+
   // Los vigilantes miran a todos: ven a quien tengan en su cono y se alarman si ese roba.
   let caughtBy: { readonly npc: Npc; readonly by: Player } | undefined
   const spotted = new Set<Player>()
@@ -2634,7 +2759,7 @@ function frame(now: number): void {
   camera.position.x += (Math.random() - 0.5) * shake
   camera.position.y += (Math.random() - 0.5) * shake
   if (phase !== 'menu' || frameCount % 2 === 0) {
-    renderer.shadowMap.needsUpdate = frameCount % 2 === 0
+    renderer.shadowMap.needsUpdate = HORROR || frameCount % 2 === 0 // la linterna se mueve: sus sombras se redibujan siempre
     renderer.render(scene, camera)
   }
   camera.position.x = camX
