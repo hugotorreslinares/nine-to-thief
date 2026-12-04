@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import './style.css'
 import { icon } from './icons'
 import {
-  CHAIRS, CHAIR_R, CHARACTERS, CONFERENCE, FURNITURE, LEVEL_SECONDS, MAP, OBJECTS, PATROL_ORDER, ROOMS, ROUTES, SPAWN, WALLS,
+  CHAIRS, CHAIR_R, CHARACTERS, CONFERENCE, isThief, FURNITURE, LEVEL_SECONDS, MAP, OBJECTS, PATROL_ORDER, ROOMS, ROUTES, SPAWN, WALLS,
   COOP_EXTRA, awayCount, extraObjects, levelConfig, randomLayout, type Character, type Effect, type Furniture, type LevelConfig, type OfficeObject,
 } from './data.ts'
 import { bakeChildren, mergeColored } from './bake.ts'
@@ -18,6 +18,7 @@ import { track } from './track.ts'
 import { FRESH, MAX_STARS, caught, steal, type Progress } from './progress.ts'
 import { PlayError, fetchPresaleLeft, close, idle, joinWaitlist, open, register, report, sendFeedback, type Account } from './session.ts'
 import { PAD_BUTTON, applyPick, type Picks } from './padState.ts'
+import { openCreator } from './creator.ts'
 import { mugshotCaption, mugshotHtml, mugshotSrc, posterHtml } from './poster.ts'
 import qrcode from 'qrcode-generator'
 import { Remote, type RemoteStatus } from './remote.ts'
@@ -150,10 +151,10 @@ const figureOf = (c: Character): THREE.Group => {
   if (!fig) throw new Error(`Sin figura para ${c.id}`)
   return fig
 }
-for (const c of CHARACTERS) if (c.hero) setMask(figureOf(c), true) // el antifaz no se quita nunca
+for (const c of CHARACTERS) if (isThief(c)) setMask(figureOf(c), true) // el antifaz no se quita nunca
 
 /** Retrato feliz del personaje para el menú: foto generada con IA (scripts/portraits.ts), la misma persona de su foto de fichaje. */
-const portraitSrc = (c: Character): string => `/portraits/${c.id}.jpg`
+const portraitSrc = (c: Character): string => c.portrait ?? `/portraits/${c.id}.jpg`
 
 const scene = new THREE.Scene()
 if (!LITE) scene.add(fx)
@@ -452,7 +453,7 @@ function makeCone(): Npc['cone'] {
 }
 
 // El protagonista (el art toy) solo se juega: no se sienta en la oficina como vigilante.
-const allNpcs: readonly Npc[] = CHARACTERS.filter((c) => !c.hero).map((char, i) => {
+const allNpcs: readonly Npc[] = CHARACTERS.filter((c) => !isThief(c)).map((char, i) => {
   const fig = figureOf(char)
   scene.add(fig)
   return {
@@ -477,7 +478,7 @@ function place(fig: THREE.Group, x: number, z: number, dir: number, stride?: num
 }
 // La figura del protagonista está en escena solo mientras se juega con él.
 for (const c of CHARACTERS) {
-  if (!c.hero) continue
+  if (!isThief(c)) continue
   const fig = figureOf(c)
   fig.visible = false
   scene.add(fig)
@@ -798,7 +799,7 @@ function syncDread(): void {
 /** Antifaz y música: puestos mientras roba, fuera en cuanto suelta. */
 function setStealing(p: Player, on: boolean): void {
   p.stealing = on
-  setMask(figureOf(p.char), on || p.char.hero === true)
+  setMask(figureOf(p.char), on || isThief(p.char))
   const any = players.some((q) => q.stealing)
   if (!audio || (!any && !suspense)) return
   suspense ??= makeSuspense(audio)
@@ -807,6 +808,14 @@ function setStealing(p: Player, on: boolean): void {
 
 function stopStealing(): void {
   for (const p of players) setStealing(p, false)
+}
+
+const SKIP_POSTER_KEY = 'office-theft-skip-poster'
+
+/** Recarga la partida saltando la portada: lo guardado (o borrado) del personaje propio se incorpora al arrancar. */
+function reloadToMenu(): void {
+  sessionStorage.setItem(SKIP_POSTER_KEY, '1')
+  location.reload()
 }
 
 // ---------- Interfaz ----------
@@ -943,6 +952,7 @@ ui.innerHTML = `
       ${PREORDER_URL ? `<button id="preorderBtn" type="button" class="ink cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-4 py-2 text-lg text-black [text-shadow:none]">${icon('shopping-cart')}${t('PREVENTA')}</button>` : ''}
       <button id="waitBtn" class="ink cursor-pointer rounded-lg border-2 border-yellow-300 bg-neutral-900 text-yellow-300 hover:bg-neutral-800 px-4 py-2 text-lg">${icon('bell')}${t('QUIERO MI ART TOY')}</button>
       <button id="fbBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('message-square')}${t('OPINIÓN')}</button>
+      <button id="createBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('user-plus')}${t('CREAR PERSONAJE')}</button>
       <button id="muteBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg"></button>
       <button id="langBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${lang === 'es' ? 'ENGLISH' : 'ESPAÑOL'}</button>
     </div>
@@ -1051,6 +1061,7 @@ const dom = {
   fbSend: el<HTMLButtonElement>('#fbSend'),
   fbClose: el<HTMLButtonElement>('#fbClose'),
   langBtn: el<HTMLButtonElement>('#langBtn'),
+  createBtn: el<HTMLButtonElement>('#createBtn'),
   clears: el<HTMLParagraphElement>('#clears'),
   throwBtn: el<HTMLButtonElement>('#throwBtn'),
   hintArrow: el<HTMLDivElement>('#hintArrow'),
@@ -1163,11 +1174,13 @@ function renderMenu(): void {
   // Con un art toy abierto en este celular se puede mandar la partida a la tele.
   dom.tvLinkBtn.classList.toggle('hidden', account === undefined || tagCode === undefined || TV)
   dom.langBtn.classList.toggle('hidden', account !== undefined)
+  // Con art toy se juega con el protagonista, y la tele no tiene teclado ni ratón para crear.
+  dom.createBtn.classList.toggle('hidden', account !== undefined || TV)
   // Con art toy se juega siempre con el protagonista (salvo cuentas antiguas con otro personaje).
   const own = account ? CHARACTERS.find((c) => c.id === progress.char) ?? CHARACTERS.find((c) => c.hero) : undefined
   // Datos estáticos propios: no hay entrada de usuario en este HTML.
   dom.roster.innerHTML = rosterCards(own).map((c) => TV ? `
-  <button data-id="${c.id}" class="flex cursor-pointer items-center gap-4 rounded-lg border-2 ${c.hero ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-2 text-left hover:border-yellow-300 hover:bg-neutral-800">
+  <button data-id="${c.id}" class="flex cursor-pointer items-center gap-4 rounded-lg border-2 ${isThief(c) ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-2 text-left hover:border-yellow-300 hover:bg-neutral-800">
     <img src="${portraitSrc(c)}" alt="${c.name}" class="size-20 shrink-0 rounded-lg object-cover object-top md:size-28" />
     <span class="flex flex-col">
       <span class="text-3xl text-yellow-300">${c.name}</span>
@@ -1176,7 +1189,7 @@ function renderMenu(): void {
     </span>
     ${pickTag(c.id)}
   </button>` : `
-  <button data-id="${c.id}" class="flex min-w-0 flex-1 cursor-pointer flex-col gap-3 rounded-lg border-2 ${c.hero ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-3 text-left hover:border-yellow-300 hover:bg-neutral-800">
+  <button data-id="${c.id}" class="flex min-w-0 flex-1 cursor-pointer flex-col gap-3 rounded-lg border-2 ${isThief(c) ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-3 text-left hover:border-yellow-300 hover:bg-neutral-800">
     <span class="flex items-center gap-4">
       <img src="${portraitSrc(c)}" alt="${c.name}" class="size-24 shrink-0 rounded-lg object-cover object-top md:size-32" />
       <span class="flex flex-col">
@@ -1185,7 +1198,7 @@ function renderMenu(): void {
         <span class="font-sans text-sm text-neutral-200 md:text-base">${t(c.ability.text)}</span>
       </span>
     </span>
-    <span class="font-sans text-sm text-neutral-300 italic md:text-base">“${t(STORIES[c.id]?.es ?? '')}”</span>
+    ${STORIES[c.id] ? `<span class="font-sans text-sm text-neutral-300 italic md:text-base">“${t(STORIES[c.id]?.es ?? '')}”</span>` : ''}
     ${pickTag(c.id)}
   </button>`).join('')
   const several = !own
@@ -1522,6 +1535,7 @@ function openWaitlist(e: Event): void {
   dom.waitlist.showModal()
 }
 dom.waitBtn.addEventListener('click', openWaitlist)
+dom.createBtn.addEventListener('click', () => openCreator({ newModels, onChanged: reloadToMenu }))
 dom.waitBannerBtn.addEventListener('click', openWaitlist)
 dom.waitClose.addEventListener('click', () => dom.waitlist.close())
 dom.unlockBannerBtn.addEventListener('click', (e) => {
@@ -1686,7 +1700,7 @@ function startLevel(): void {
   const partner = players[1]
   if (second) {
     const wanted = CHARACTERS.find((c) => c.id === picks[1] && c !== player.char)
-    partner.char = wanted ?? CHARACTERS.find((c) => c.hero && c !== player.char) ?? CHARACTERS.find((c) => c !== player.char) ?? partner.char
+    partner.char = wanted ?? CHARACTERS.find((c) => isThief(c) && c !== player.char) ?? CHARACTERS.find((c) => c !== player.char) ?? partner.char
   }
   crew = second ? players : [player]
   for (const p of players) {
@@ -1723,7 +1737,7 @@ function startLevel(): void {
     npc.fig.visible = !away.has(npc)
     setMask(npc.fig, false)
   }
-  for (const c of CHARACTERS) if (c.hero) figureOf(c).visible = plays(c)
+  for (const c of CHARACTERS) if (isThief(c)) figureOf(c).visible = plays(c)
 
   for (const chair of chairs) {
     chair.x = chair.home.x
@@ -2258,7 +2272,7 @@ dom.tvLinkForm.addEventListener('submit', (e) => {
 })
 
 addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || dom.waitlist.open || dom.unlock.open || dom.preorder?.open) return // escribiendo, o con la lista de espera abierta
+  if (e.target instanceof HTMLInputElement || dom.waitlist.open || dom.unlock.open || dom.preorder?.open || document.querySelector('dialog[open]')) return // escribiendo, o con la lista de espera abierta
   const id = keyId(e)
   // Jugando, las flechas y OK no deben mover el foco ni pulsar botones de la interfaz.
   if (phase === 'playing' && (id.startsWith('Arrow') || id === 'Enter')) e.preventDefault()
@@ -2274,7 +2288,6 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(keyId(e)))
 dom.poster.addEventListener('click', confirm)
 // Los dos botones de la portada eligen la versión: la del modo actual empieza ya; la otra recarga con (o sin) ?modo=terror y salta la portada.
-const SKIP_POSTER_KEY = 'office-theft-skip-poster'
 for (const [id, horror] of [['playNormal', false], ['playHorror', true]] as const) {
   document.getElementById(id)?.addEventListener('click', (e) => {
     e.stopPropagation()

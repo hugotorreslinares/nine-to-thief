@@ -2,7 +2,7 @@
 import { Peer, type DataConnection } from 'peerjs'
 import './style.css'
 import { t } from './i18n.ts'
-import { CHARACTERS } from './data.ts'
+import { BASE_CHARACTERS as CHARACTERS } from './data.ts'
 import { PAD_BUTTON, parseHostMessage, peerId, type Picks } from './padState.ts'
 
 const SEND_EVERY_MS = 100 // además de enviar al cambiar: si se pierde un mensaje, el siguiente lo corrige

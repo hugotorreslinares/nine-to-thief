@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { CHARACTERS, onDesk, type Character } from './data.ts'
+import { BASE_CHARACTERS, onDesk, type Character } from './data.ts'
 import { LITE } from './device.ts'
 import { surface, type Surface } from './surface.ts'
 
@@ -288,7 +288,7 @@ export function addOffice(solid: THREE.Mesh[], floor: THREE.Mesh[], scene: THREE
 
   // Escritorios
   const screens: THREE.BufferGeometry[] = []
-  CHARACTERS.forEach((c, i) => addDesk(solid, screens, c, i))
+  BASE_CHARACTERS.forEach((c, i) => addDesk(solid, screens, c, i))
   const screenMesh = new THREE.Mesh(mergeGeometries(screens), new THREE.MeshBasicMaterial({ map: screenAtlas() }))
   scene.add(screenMesh)
 }

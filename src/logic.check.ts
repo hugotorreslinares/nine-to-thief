@@ -9,6 +9,7 @@ import { POST as wompiHook } from '../api/wompi.ts'
 import { createHash } from 'node:crypto'
 import { EN } from './i18n.ts'
 import { STORIES } from './stories.ts'
+import { BUDGET, cleanName, parseDraft, randomLevels, randomLook, spent, toCharacter, type Draft } from './custom.ts'
 import { CHAIRS, CHARACTERS, FURNITURE, MAP, OBJECTS, ROUTES, SPAWN, WALLS, extraObjects, randomLayout } from './data.ts'
 import { EMAIL_LEVELS, FREE_LEVELS } from './config.ts'
 import { COUNTS, DEMO_COUNTS, LEVELS, UNLOCKED_COUNTS } from './levels.ts'
@@ -190,6 +191,20 @@ assert.equal((await feedback({ rating: 3, text: 'spam', website: 'http://x' }, '
 assert.equal(lists.get('feedback')?.length, before, 'pero no guarda nada')
 for (let i = 0; i < 5; i++) await feedback({ rating: 3, text: 'otro' }, '4.4.4.4')
 assert.equal((await feedback({ rating: 3, text: 'otro' }, '4.4.4.4')).status, 429, 'límite de 5 por hora y por IP')
+
+// ---------- Personaje propio ----------
+
+for (let i = 0; i < 200; i++) assert.ok(spent(randomLevels()) <= BUDGET, 'los niveles al azar respetan el presupuesto')
+assert.equal(cleanName('<img src=x onerror=1>Ana  '), 'img srcx onerr', 'el nombre pierde lo que no sea letra, número, espacio, guion o apóstrofo')
+assert.equal(cleanName('   '), 'Sin nombre', 'sin nombre válido queda uno por defecto')
+assert.equal(cleanName('x'.repeat(40)).length, 14, 'el nombre tiene tope')
+const powerIds = CHARACTERS.map((c) => c.id)
+const good = { name: 'Ana', look: randomLook().look, levels: { speed: 2, grab: 2, sight: 2, grace: 2 }, power: 'nine' }
+assert.ok(parseDraft(good, powerIds), 'un borrador válido se lee')
+assert.equal(parseDraft({ ...good, levels: { speed: 6, grab: 8, sight: 8, grace: 15 } }, powerIds), undefined, 'un borrador que pasa del presupuesto se descarta')
+assert.equal(parseDraft({ ...good, power: 'nadie' }, powerIds), undefined, 'un poder desconocido se descarta')
+assert.equal(parseDraft({ ...good, portrait: 'javascript:alert(1)' }, powerIds)?.portrait, undefined, 'un retrato que no es JPEG en base64 se ignora')
+assert.equal(toCharacter(parseDraft(good, powerIds) as Draft, CHARACTERS)?.custom, true, 'el borrador se vuelve un personaje propio')
 
 // ---------- Traducciones ----------
 

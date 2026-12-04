@@ -3,7 +3,7 @@ import { TV } from './device.ts'
 import { t } from './i18n.ts'
 
 /** Ruta de la foto de fichaje (generada con IA, ver scripts/mugshots.ts) y texto de su pie. */
-export const mugshotSrc = (c: Character): string => `/mugshots/${c.id}.jpg`
+export const mugshotSrc = (c: Character): string => c.portrait ?? `/mugshots/${c.id}.jpg`
 export const mugshotCaption = (c: Character, capture: number): string =>
   `${c.name.toUpperCase()} · ${t('CAPTURA N.º {n}', { n: String(capture).padStart(3, '0') })}`
 

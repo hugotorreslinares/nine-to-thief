@@ -1,4 +1,5 @@
 import { LEVELS, type Place } from './levels.ts'
+import { loadCustom } from './custom.ts'
 import { box, type Box, type Pt } from './logic.ts'
 
 export type Hair = 'short' | 'bald' | 'balding' | 'long' | 'bun' | 'curly'
@@ -41,6 +42,10 @@ export interface Character {
   readonly name: string
   /** El protagonista (el art toy): siempre enmascarado, no se sienta en la oficina como vigilante. */
   readonly hero?: boolean
+  /** Personaje creado por el jugador en este dispositivo: como el protagonista, solo se juega (no es vigilante) y no trae escritorio propio. */
+  readonly custom?: boolean
+  /** Retrato propio (data URL JPEG) para quien no tiene foto en /portraits. */
+  readonly portrait?: string
   readonly look: Look
   readonly home: Pt & { readonly dir: number }
   /** Escritorio: centro x, centro z, ancho, fondo. */
@@ -64,7 +69,8 @@ const S = Math.PI / 2
 const SKIN = 0xf1c9a5
 const desk = (x: number, z: number): readonly [number, number, number, number] => [x, z, 1.8, 1]
 
-export const CHARACTERS: readonly Character[] = [
+/** Los personajes del juego: los que traen escritorio, objetos y vigilantes. */
+export const BASE_CHARACTERS: readonly Character[] = [
   {
     id: 'nine', name: 'Nine', home: { x: 16, z: 16.3, dir: -S }, desk: desk(16, 15.3),
     look: { skin: 0xe3b58a, hair: 0x3b3231, hairStyle: 'short', top: 0x1a1a1f, bottom: 0x1a1a1f, tie: 0xf97316, loot: true },
@@ -163,6 +169,12 @@ export const CHARACTERS: readonly Character[] = [
   },
 ]
 
+/** Los del juego y, si el jugador creó uno, el suyo al final. */
+export const CHARACTERS: readonly Character[] = [...BASE_CHARACTERS, ...loadCustom(BASE_CHARACTERS)]
+
+/** Personajes que solo se juegan (el protagonista y el propio): no se sientan en la oficina como vigilantes. */
+export const isThief = (c: Character): boolean => c.hero === true || c.custom === true
+
 // ---------- Oficina (metros; x hacia la derecha, z hacia abajo) ----------
 // Plano de una oficina de planta abierta a 1 m ≈ 20 px. De izquierda a derecha: la sala principal con el
 // vestíbulo, la oficina de Bea y la sala de reuniones arriba; el bloque central con la
@@ -226,7 +238,7 @@ const TABLE = 0xc9c2b0
 const plant = (x: number, z: number): Furniture => block(x, z, 0.45, 0.45, 0.4, 0x7a4a2a, false, 'plant')
 
 export const FURNITURE: readonly Furniture[] = [
-  ...CHARACTERS.map((c): Furniture => ({ box: box(...c.desk), h: 0.75, color: 0x8a6a48, kind: 'desk' })),
+  ...BASE_CHARACTERS.map((c): Furniture => ({ box: box(...c.desk), h: 0.75, color: 0x8a6a48, kind: 'desk' })),
   // sala de reuniones y oficina de Bea
   block(13.75, 2.7, 5, 1.8, 0.75, 0x5c4630), // mesa de reuniones
   block(13.75, 0.45, 2.4, 0.4, 0.7, WOOD), // aparador
@@ -305,7 +317,7 @@ function resolvePlace(level: number, index: number, place: Place): OfficeObject 
   const kind = LEVELS[level - 1]
   if (!kind) throw new Error(`Nivel inválido: ${level}`)
   if (typeof place !== 'string') return { level, index, ...place, turn: 0 }
-  const owner = CHARACTERS.find((c) => c.id === place)
+  const owner = BASE_CHARACTERS.find((c) => c.id === place)
   if (!owner) throw new Error(`Nivel ${level}: no existe el escritorio de ${place}`)
   return { level, index, y: 0.75, ...onDesk(owner, kind.slot) }
 }
@@ -322,7 +334,7 @@ export const OBJECTS: readonly OfficeObject[] = LEVELS.flatMap((kind, i) =>
 export function randomLayout(rand: () => number = Math.random): readonly OfficeObject[] {
   return LEVELS.flatMap((kind, i) => {
     const points = kind.places.filter((place): place is Exclude<Place, string> => typeof place !== 'string')
-    const pool: Place[] = [...CHARACTERS.map((c) => c.id), ...points]
+    const pool: Place[] = [...BASE_CHARACTERS.map((c) => c.id), ...points]
     // Fisher–Yates
     for (let k = pool.length - 1; k > 0; k--) {
       const r = Math.floor(rand() * (k + 1))
@@ -389,7 +401,7 @@ export function extraObjects(level: number, count: number, layout: readonly Offi
   const used = new Set(kind.places.filter((place): place is string => typeof place === 'string'))
   const base = layout.filter((o) => o.level === level)
   // Un escritorio libre pegado a uno del nivel (los hay enfrentados a 1 m) dejaría dos objetos casi encima.
-  const free = CHARACTERS.filter((c) => !used.has(c.id)).map((c, i): OfficeObject => ({ level, index: -(i + 1), y: 0.75, ...onDesk(c, kind.slot) }))
+  const free = BASE_CHARACTERS.filter((c) => !used.has(c.id)).map((c, i): OfficeObject => ({ level, index: -(i + 1), y: 0.75, ...onDesk(c, kind.slot) }))
     .filter((o) => base.every((b) => Math.hypot(b.x - o.x, b.z - o.z) > 0.7))
   const n = Math.min(count, free.length)
   return Array.from({ length: n }, (_, i): OfficeObject => {

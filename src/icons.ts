@@ -1,4 +1,5 @@
 import bell from 'lucide-static/icons/bell.svg?raw'
+import dices from 'lucide-static/icons/dices.svg?raw'
 import heart from 'lucide-static/icons/heart.svg?raw'
 import lockOpen from 'lucide-static/icons/lock-open.svg?raw'
 import mail from 'lucide-static/icons/mail.svg?raw'
@@ -10,11 +11,14 @@ import shoppingCart from 'lucide-static/icons/shopping-cart.svg?raw'
 import target from 'lucide-static/icons/target.svg?raw'
 import trophy from 'lucide-static/icons/trophy.svg?raw'
 import tv from 'lucide-static/icons/tv.svg?raw'
+import userPlus from 'lucide-static/icons/user-plus.svg?raw'
 import volume2 from 'lucide-static/icons/volume-2.svg?raw'
 import volumeX from 'lucide-static/icons/volume-x.svg?raw'
 
 const ICONS = {
   bell,
+  dices,
+  'user-plus': userPlus,
   heart,
   'lock-open': lockOpen,
   mail,
