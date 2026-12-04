@@ -163,7 +163,7 @@ if (LITE || HORROR) {
   document.getElementById('vignette')?.remove()
 }
 // Sin fondo propio: el canvas es transparente y detrás va el degradado de la página (ver index.html).
-scene.add(HORROR ? new THREE.HemisphereLight(0x5a6a8c, 0x07070b, 0.16) : new THREE.HemisphereLight(0xfff6ea, 0x7f8399, 1.7)) // cielo cálido, rebote frío
+scene.add(HORROR ? new THREE.HemisphereLight(0x6a7a9c, 0x14141c, 0.4) : new THREE.HemisphereLight(0xfff6ea, 0x7f8399, 1.7)) // cielo cálido, rebote frío
 const sun = new THREE.DirectionalLight(0xfff2dd, HORROR ? 0 : 2)
 sun.position.set(MAP.w / 2 - 10, 26, MAP.d / 2 + 9)
 sun.target.position.set(MAP.w / 2, 0, MAP.d / 2)
@@ -623,11 +623,11 @@ interface Torch {
 /** Una linterna por jugador: foco que alumbra hacia donde mira, un resplandor mínimo alrededor y el cuerpo de la linterna en la mano. */
 const torches: readonly Torch[] = HORROR
   ? players.map(() => {
-      const beam = new THREE.SpotLight(0xfff0cc, 260, 14, 0.5, 0.75, 1.3)
+      const beam = new THREE.SpotLight(0xfff0cc, 320, 15, 0.5, 0.75, 1.3)
       beam.castShadow = !LITE
       beam.shadow.mapSize.setScalar(1024)
       beam.shadow.bias = -0.002
-      const halo = new THREE.PointLight(0x8a93b8, 3, 3.2, 2)
+      const halo = new THREE.PointLight(0x8a93b8, 6, 4, 2)
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 8).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd9d6c8 }))
       scene.add(beam, beam.target, halo, body)
       return { beam, halo, body }
