@@ -212,12 +212,6 @@ function sweep(path: readonly V3[], radius: number): THREE.BufferGeometry {
   return soup.geometry()
 }
 
-/** Gira y mueve una geometría ya hecha alrededor de un punto (para doblar el antebrazo). */
-function bend(geo: THREE.BufferGeometry, pivot: V3, angleZ: number): THREE.BufferGeometry {
-  const m = new THREE.Matrix4().makeTranslation(pivot[0], pivot[1], pivot[2]).multiply(new THREE.Matrix4().makeRotationZ(angleZ)).multiply(new THREE.Matrix4().makeTranslation(-pivot[0], -pivot[1], -pivot[2]))
-  return geo.applyMatrix4(m)
-}
-
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
 /** Fondo (x) de un volumen a la altura `y`, por interpolación entre sus secciones. */
@@ -448,25 +442,37 @@ function bodyPieces(look: Look, { wide }: Dims): Piece[] {
   return pieces
 }
 
-/** Pierna del lado `side` (+1 / -1), colgando de la cadera: muslo, rodilla, pantorrilla, tobillo y zapato. */
-function legPieces(look: Look, side: number): Piece[] {
-  const pieces: Piece[] = []
+/** Pieza articulada: lo de arriba cuelga de la cadera u hombro y lo de abajo gira en la rodilla o el codo. */
+export interface Limb {
+  readonly upper: readonly Piece[]
+  readonly lower: readonly Piece[]
+}
+/** Altura de la rodilla bajo la cadera y del codo bajo el hombro: ahí están los pivotes. */
+export const KNEE_Y = -0.4
+export const ELBOW_Y = -0.29
+
+/** Pierna con muslo, rodilla, pantorrilla, tobillo y zapato; la pantorrilla y el zapato giran en la rodilla. */
+function legPieces(look: Look): Limb {
   const trousers = !look.skirt
   const cloth = trousers ? look.bottom : look.skin
   const k = trousers ? 1.08 : 1 // el pantalón es un poco más ancho que la pierna
   const thigh: Section[] = [
     { y: 0, rx: 0.098 * k, rz: 0.098 * k },
-    { y: -0.2, rx: 0.088 * k, rz: 0.09 * k },
-    { y: -0.4, rx: 0.074 * k, rz: 0.076 * k }, // rodilla
+    { y: -0.12, rx: 0.094 * k, rz: 0.095 * k },
+    { y: -0.25, rx: 0.08 * k, rz: 0.082 * k },
+    { y: -0.35, rx: 0.07 * k, rz: 0.072 * k },
+    { y: -0.4, rx: 0.072 * k, rz: 0.074 * k, cx: 0.006 }, // rótula
+    { y: -0.43, rx: 0.05 * k, rz: 0.052 * k }, // remate redondeado que tapa el hueco al doblar
   ]
   const shin: Section[] = [
-    { y: -0.4, rx: 0.078 * k, rz: 0.08 * k, cx: 0.004 }, // rótula
-    { y: -0.5, rx: 0.075 * k, rz: 0.07 * k, cx: -0.01 }, // pantorrilla
+    { y: -0.37, rx: 0.05 * k, rz: 0.052 * k },
+    { y: -0.4, rx: 0.07 * k, rz: 0.072 * k, cx: 0.004 },
+    { y: -0.47, rx: 0.076 * k, rz: 0.072 * k, cx: -0.012 }, // pantorrilla
+    { y: -0.56, rx: 0.068 * k, rz: 0.064 * k, cx: -0.008 },
     { y: -0.68, rx: trousers ? 0.062 : 0.045, rz: trousers ? 0.058 : 0.045, zig: trousers ? 0.06 : 0 }, // bajo del pantalón o tobillo
   ]
-  pieces.push({ geo: loft(thigh, { n: SIDES }), color: cloth })
-  pieces.push({ geo: loft(shin, { n: SIDES, top: false }), color: cloth })
-  if (trousers) pieces.push({ geo: loft([{ y: -0.68, rx: 0.046, rz: 0.046 }, { y: -0.73, rx: 0.044, rz: 0.044 }], { n: SIDES, top: false }), color: look.skin })
+  const lower: Piece[] = [{ geo: loft(shin, { n: SIDES, top: true, bottom: false }), color: cloth }]
+  if (trousers) lower.push({ geo: loft([{ y: -0.68, rx: 0.046, rz: 0.046 }, { y: -0.73, rx: 0.044, rz: 0.044 }], { n: SIDES, top: false }), color: look.skin })
   // Zapato: puntera adelante, talón detrás, suela plana.
   const shoe = loft(
     [
@@ -476,65 +482,72 @@ function legPieces(look: Look, side: number): Piece[] {
     ],
     { n: 6 },
   )
-  pieces.push({ geo: shoe, color: 0x1a1a1a })
-  void side
-  return pieces
+  lower.push({ geo: shoe, color: 0x1a1a1a })
+  return { upper: [{ geo: loft(thigh, { n: SIDES }), color: cloth }], lower }
 }
 
-/** Brazo colgando del hombro: deltoides, bíceps, codo doblado, antebrazo y mano. */
-function armPieces(look: Look, side: number): Piece[] {
-  const pieces: Piece[] = []
+/** Brazo con deltoides, bíceps, codo, antebrazo y mano; el antebrazo y la mano giran en el codo. */
+function armPieces(look: Look, side: number): Limb {
   const formal = look.tie !== undefined
   const sleeve = look.top
-  const elbow: V3 = [0, -0.29, 0]
   const upper: Section[] = [
     { y: 0.05, rx: 0.045, rz: 0.05 }, // hombro inclinado
     { y: 0.0, rx: 0.07, rz: 0.07 }, // deltoides
-    { y: -0.14, rx: 0.058, rz: 0.058 },
+    { y: -0.1, rx: 0.062, rz: 0.062 }, // bíceps
+    { y: -0.2, rx: 0.054, rz: 0.054 },
     { y: -0.29, rx: 0.052, rz: 0.052, cx: -0.004 }, // codo
+    { y: -0.32, rx: 0.036, rz: 0.036 }, // remate redondeado
   ]
   const fore: Section[] = [
+    { y: -0.26, rx: 0.036, rz: 0.036 },
     { y: -0.29, rx: 0.05, rz: 0.05 },
-    { y: -0.4, rx: 0.052, rz: 0.054 },
+    { y: -0.35, rx: 0.056, rz: 0.058 }, // músculo del antebrazo
+    { y: -0.43, rx: 0.05, rz: 0.052 },
+    { y: -0.5, rx: 0.042, rz: 0.044 },
     { y: -0.55, rx: 0.036, rz: 0.04 }, // muñeca
   ]
   const sleeveK = 1.14
-  const scale = (s: Section[], k: number): Section[] => s.map((x) => ({ ...x, rx: x.rx * k, rz: x.rz * k }))
-  // Manga corta termina antes del codo; la formal llega a la muñeca con puño blanco.
-  pieces.push({ geo: loft(scale(upper, sleeveK), { n: SIDES, bottom: formal ? false : true }), color: sleeve })
+  const scale = (sections: Section[], factor: number): Section[] => sections.map((x) => ({ ...x, rx: x.rx * factor, rz: x.rz * factor }))
+  // La manga corta termina en el codo; la formal llega a la muñeca con puño blanco.
+  const top: Piece[] = [{ geo: loft(scale(upper, sleeveK), { n: SIDES }), color: sleeve }]
+  const lower: Piece[] = []
   if (formal) {
-    pieces.push({ geo: bend(loft(scale(fore.slice(0, 2), sleeveK), { n: SIDES, top: false, bottom: false }), elbow, 0.22), color: sleeve })
-    pieces.push({ geo: bend(loft([{ y: -0.5, rx: 0.044, rz: 0.048 }, { y: -0.56, rx: 0.04, rz: 0.044 }], { n: SIDES, top: false }), elbow, 0.22), color: 0xf4f4f4 })
+    lower.push({ geo: loft(scale(fore.slice(0, 5), sleeveK), { n: SIDES, bottom: false }), color: sleeve })
+    lower.push({ geo: loft([{ y: -0.5, rx: 0.044, rz: 0.048 }, { y: -0.56, rx: 0.04, rz: 0.044 }], { n: SIDES, top: false }), color: 0xf4f4f4 })
   } else {
-      pieces.push({ geo: bend(loft(fore, { n: SIDES, top: false }), elbow, 0.22), color: look.skin })
+    lower.push({ geo: loft(fore, { n: SIDES, bottom: false }), color: look.skin })
   }
   // Mano: palma, dedos y pulgar.
-  const hand = loft(
-    [
-      { y: -0.55, rx: 0.034, rz: 0.044 },
-      { y: -0.6, rx: 0.03, rz: 0.052 },
-      { y: -0.66, rx: 0.022, rz: 0.044 },
-      { y: -0.685, rx: 0.012, rz: 0.022 },
-    ],
-    { n: 6, top: false },
-  )
-  pieces.push({ geo: bend(hand, elbow, 0.22), color: look.skin })
-  const thumb = prism(
-    [[0.02, -0.57, side * 0.045], [0.034, -0.57, side * 0.04], [0.034, -0.57, side * 0.052]],
-    [[0.04, -0.63, side * 0.05], [0.052, -0.63, side * 0.046], [0.052, -0.63, side * 0.058]],
-  )
-  pieces.push({ geo: bend(thumb, elbow, 0.22), color: look.skin })
+  lower.push({
+    geo: loft(
+      [
+        { y: -0.55, rx: 0.034, rz: 0.044 },
+        { y: -0.6, rx: 0.03, rz: 0.052 },
+        { y: -0.66, rx: 0.022, rz: 0.044 },
+        { y: -0.685, rx: 0.012, rz: 0.022 },
+      ],
+      { n: 6, top: false },
+    ),
+    color: look.skin,
+  })
+  lower.push({
+    geo: prism(
+      [[0.02, -0.57, side * 0.045], [0.034, -0.57, side * 0.04], [0.034, -0.57, side * 0.052]],
+      [[0.04, -0.63, side * 0.05], [0.052, -0.63, side * 0.046], [0.052, -0.63, side * 0.058]],
+    ),
+    color: look.skin,
+  })
   if (look.loot) {
     if (side > 0) {
       // Engrapador en la mano: base oscura y tapa amarilla.
-      pieces.push({ geo: block([0.3, 0.06, 0.12], [0.18, -0.64, 0], 0.9), color: 0x2f2f33 })
-      pieces.push({ geo: block([0.32, 0.07, 0.13], [0.18, -0.59, 0], 0.8, [0, 0, 0.14]), color: 0xf2c015 })
+      lower.push({ geo: block([0.3, 0.06, 0.12], [0.18, -0.64, 0], 0.9), color: 0x2f2f33 })
+      lower.push({ geo: block([0.32, 0.07, 0.13], [0.18, -0.59, 0], 0.8, [0, 0, 0.14]), color: 0xf2c015 })
     } else {
-      pieces.push({ geo: block([0.26, 0.34, 0.045], [0.14, -0.3, 0.08], 0.95), color: 0xd9b98a })
-      pieces.push({ geo: block([0.26, 0.04, 0.047], [0.14, -0.14, 0.08]), color: 0xc8a574 })
+      lower.push({ geo: block([0.26, 0.34, 0.045], [0.14, -0.3, 0.08], 0.95), color: 0xd9b98a })
+      lower.push({ geo: block([0.26, 0.04, 0.047], [0.14, -0.14, 0.08]), color: 0xc8a574 })
     }
   }
-  return pieces
+  return { upper: top, lower }
 }
 
 // ---------- Cara, pelo y complementos ----------
@@ -710,8 +723,8 @@ export function mouthGeometry(): THREE.BufferGeometry {
 
 export interface Parts {
   readonly body: readonly Piece[]
-  readonly legs: readonly [readonly Piece[], readonly Piece[]]
-  readonly arms: readonly [readonly Piece[], readonly Piece[]]
+  readonly legs: readonly [Limb, Limb]
+  readonly arms: readonly [Limb, Limb]
   readonly mask: readonly Piece[]
   readonly hipY: number
   readonly shoulderY: number
@@ -724,7 +737,7 @@ export function buildParts(look: Look): Parts {
   const wide = look.wide ?? 1
   return {
     body: [...bodyPieces(look, { wide }), ...facePieces(look), ...hairPieces(look), ...headGear(look)],
-    legs: [legPieces(look, 1), legPieces(look, -1)],
+    legs: [legPieces(look), legPieces(look)],
     arms: [armPieces(look, 1), armPieces(look, -1)],
     mask: maskPieces(),
     hipY: HIP_Y,

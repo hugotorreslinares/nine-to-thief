@@ -4,7 +4,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { bakeChildren } from './bake.ts'
 import type { Look } from './data.ts'
 import { LITE } from './device.ts'
-import { EYE_Y, buildParts, loft, mouthGeometry, type Piece } from './lowpoly.ts'
+import { ELBOW_Y, EYE_Y, KNEE_Y, buildParts, loft, mouthGeometry, type Piece } from './lowpoly.ts'
 import { surface, type Surface } from './surface.ts'
 
 const HEAD_Y = EYE_Y
@@ -14,7 +14,12 @@ const SIZE = 1.12
 interface Limbs {
   readonly legs: readonly [THREE.Group, THREE.Group]
   readonly arms: readonly [THREE.Group, THREE.Group]
+  /** Rodillas y codos: pivotes hijos de las piernas y los brazos. */
+  readonly knees: readonly [THREE.Group, THREE.Group]
+  readonly elbows: readonly [THREE.Group, THREE.Group]
 }
+/** Flexión de reposo del codo, para que el brazo no cuelgue recto. */
+const ELBOW_REST = 0.22
 const LIMBS = new WeakMap<THREE.Group, Limbs>()
 const MASKS = new WeakMap<THREE.Group, THREE.Group>()
 /** Boca y signo de exclamación de las figuras de piezas, para la reacción al ver a un ladrón. */
@@ -214,7 +219,7 @@ const BASE_SCALE = new WeakMap<THREE.Group, number>()
 export const baseScale = (fig: THREE.Group): number => BASE_SCALE.get(fig) ?? 1
 
 /** Balancea piernas y brazos opuestos; ángulo 0 = quieto. */
-export function swingLimbs(fig: THREE.Group, angle: number): void {
+export function swingLimbs(fig: THREE.Group, angle: number, phase = 0): void {
   // Un modelo mueve las piernas desde la cadera (si las trae) y se inclina un poco, como una figura de vinilo.
   const rig = MODELS.get(fig)
   if (rig?.clips) {
@@ -239,6 +244,12 @@ export function swingLimbs(fig: THREE.Group, angle: number): void {
   limbs.legs[1].rotation.z = -angle
   limbs.arms[0].rotation.z = -angle * 0.8
   limbs.arms[1].rotation.z = angle * 0.8
+  // Rodilla: la pierna que va hacia delante dobla la pantorrilla hacia atrás al pasar bajo el cuerpo; al apoyar se estira.
+  // Codo: el brazo que avanza se flexiona más. `phase` es el coseno del paso (0 si está quieto).
+  limbs.knees[0].rotation.z = -1.1 * Math.max(0, phase)
+  limbs.knees[1].rotation.z = -1.1 * Math.max(0, -phase)
+  limbs.elbows[0].rotation.z = ELBOW_REST + 0.9 * Math.max(0, limbs.arms[0].rotation.z)
+  limbs.elbows[1].rotation.z = ELBOW_REST + 0.9 * Math.max(0, limbs.arms[1].rotation.z)
 }
 
 /**
@@ -301,11 +312,22 @@ export function buildFigure(look: Look): THREE.Group {
   attach(parts.body, g)
   const legs = [pivot(0, parts.hipY, parts.legZ), pivot(0, parts.hipY, -parts.legZ)] as const
   const arms = [pivot(0, parts.shoulderY, parts.armZ), pivot(0, parts.shoulderY, -parts.armZ)] as const
-  attach(parts.legs[0], legs[0])
-  attach(parts.legs[1], legs[1])
-  attach(parts.arms[0], arms[0])
-  attach(parts.arms[1], arms[1])
-  LIMBS.set(g, { legs, arms })
+  /** Cuelga de `parent` un pivote en (0, y, 0) con las piezas dadas, que se dibujan en coordenadas del padre. */
+  const joint = (parent: THREE.Group, y: number, pieces: readonly Piece[]): THREE.Group => {
+    const group = new THREE.Group()
+    group.position.y = y
+    parent.add(group)
+    attach(pieces.map(({ geo, color }) => ({ geo: geo.translate(0, -y, 0), color })), group)
+    return group
+  }
+  attach(parts.legs[0].upper, legs[0])
+  attach(parts.legs[1].upper, legs[1])
+  attach(parts.arms[0].upper, arms[0])
+  attach(parts.arms[1].upper, arms[1])
+  const knees = [joint(legs[0], KNEE_Y, parts.legs[0].lower), joint(legs[1], KNEE_Y, parts.legs[1].lower)] as const
+  const elbows = [joint(arms[0], ELBOW_Y, parts.arms[0].lower), joint(arms[1], ELBOW_Y, parts.arms[1].lower)] as const
+  for (const elbow of elbows) elbow.rotation.z = ELBOW_REST
+  LIMBS.set(g, { legs, arms, knees, elbows })
 
   // Boca (se abre al asustarse) y "!" sobre la cabeza.
   const mouth = new THREE.Mesh(mouthGeometry(), mat(0x5a1d1d))
@@ -329,7 +351,7 @@ export function buildFigure(look: Look): THREE.Group {
 
   // Una llamada de dibujo por pieza móvil (cuerpo, cada pierna y brazo, antifaz, signo) en vez de decenas de mallas sueltas.
   bakeChildren(g, 0.55)
-  for (const group of [mask, bang, ...legs, ...arms]) bakeChildren(group, 0.55)
+  for (const group of [mask, bang, ...legs, ...arms, ...knees, ...elbows]) bakeChildren(group, 0.55)
   const scale = (look.scale ?? 1) * SIZE
   g.scale.setScalar(scale)
   BASE_SCALE.set(g, scale)

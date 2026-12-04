@@ -472,7 +472,7 @@ const updateContact = createMovingContact(scene, [
 function place(fig: THREE.Group, x: number, z: number, dir: number, stride?: number): void {
   fig.position.set(x, stride === undefined ? 0 : Math.abs(Math.sin(stride)) * 0.05, z)
   fig.rotation.y = -dir
-  swingLimbs(fig, stride === undefined ? 0 : Math.sin(stride) * 0.6)
+  swingLimbs(fig, stride === undefined ? 0 : Math.sin(stride) * 0.6, stride === undefined ? 0 : Math.cos(stride))
   fig.scale.y = baseScale(fig) // restablece la respiración de `idleFigure`
 }
 // La figura del protagonista está en escena solo mientras se juega con él.
