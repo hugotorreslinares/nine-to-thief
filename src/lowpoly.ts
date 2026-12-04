@@ -284,20 +284,44 @@ const FACE: Readonly<Record<string, V3>> = {
   '2:2': [0, 0, -0.006],
 }
 
+/** Rostro masculino (referencia facetada): mandíbula cuadrada, barbilla fuerte, arco de las cejas marcado, ojos hundidos, nariz larga y pómulos anchos. */
+const FACE_MALE: Readonly<Record<string, V3>> = {
+  ...FACE,
+  '0:0': [0.032, 0, 0],
+  '1:0': [0.04, 0, 0.0],
+  '1:1': [0.022, 0, 0.018], // barbilla cuadrada
+  '1:2': [0, 0, 0.014],
+  '2:0': [0.014, 0, 0],
+  '2:2': [0, 0, 0.014], // ángulo de la mandíbula
+  '2:3': [0, 0, 0.006],
+  '3:3': [0, 0, 0.002],
+  '4:0': [0.078, 0, 0], // nariz larga y recta
+  '4:1': [0.022, 0, -0.01],
+  '4:2': [0.02, 0, 0.016], // pómulo ancho
+  '4:3': [0, 0, 0.012],
+  '5:0': [0.046, 0, 0],
+  '5:1': [-0.036, 0, 0], // ojos hundidos
+  '5:2': [-0.012, 0, 0],
+  '6:0': [0.024, 0, 0],
+  '6:1': [0.04, 0, 0], // arco de las cejas
+  '6:2': [0.024, 0, 0],
+  '7:0': [0.01, 0, 0],
+}
+
 /** Punto de la piel: la cabeza con los rasgos ya moldeados. */
-function skinPoint(i: number, k: number): V3 {
+function skinPoint(i: number, k: number, male = false): V3 {
   const base = headPoint(i, k)
   const c = Math.min(k, HEAD_N - k)
-  const off = FACE[`${i}:${c}`]
+  const off = (male ? FACE_MALE : FACE)[`${i}:${c}`]
   if (!off) return base
   const side = k === 0 || k === HEAD_N / 2 ? 0 : k < HEAD_N / 2 ? 1 : -1
   return [base[0] + off[0], base[1] + off[1], base[2] + side * off[2]]
 }
 
 /** Cabeza con cráneo, mandíbula, barbilla, pómulos, nariz, órbitas y orejas en una sola malla. */
-function head(): THREE.BufferGeometry {
+function head(male: boolean): THREE.BufferGeometry {
   const soup = new Soup()
-  const rows = HEAD_ROWS.map((_, i) => Array.from({ length: HEAD_N }, (_, k) => skinPoint(i, k)))
+  const rows = HEAD_ROWS.map((_, i) => Array.from({ length: HEAD_N }, (_, k) => skinPoint(i, k, male)))
   for (let i = 0; i < rows.length - 1; i++) {
     const [lower, upper] = [rows[i], rows[i + 1]] as [V3[], V3[]]
     for (let k = 0; k < HEAD_N; k++) {
@@ -334,11 +358,14 @@ function head(): THREE.BufferGeometry {
 }
 
 /** Punto delante de la superficie, en la dirección del frente de esa columna, para pegar ojos y cejas. */
-function onFace(i: number, k: number, lift: number): { readonly at: V3; readonly yaw: number } {
-  const p = skinPoint(i, k)
+function onFace(i: number, k: number, lift: number, male: boolean): { readonly at: V3; readonly yaw: number } {
+  const p = skinPoint(i, k, male)
   const a = (k / HEAD_N) * Math.PI * 2
   return { at: [p[0] + Math.cos(a) * lift, p[1], p[2] + Math.sin(a) * lift], yaw: -a * 0.55 }
 }
+
+/** Sin falda ni melena o moño: se modela con el rostro masculino. */
+const isMale = (look: Look): boolean => !look.skirt && look.hairStyle !== 'long' && look.hairStyle !== 'bun'
 
 // ---------- Cuerpo ----------
 
@@ -372,7 +399,7 @@ function bodyPieces(look: Look, { wide }: Dims): Piece[] {
   }
   const SHIRT = 0xf4f4f4
 
-  add(head(), look.skin)
+  add(head(isMale(look)), look.skin)
   add(loft(NECK, { n: SIDES }), look.skin)
 
   // Prenda de arriba: chaqueta (formal) o camisa, con dobladillo en pliegues y cuello propio.
@@ -515,17 +542,18 @@ function armPieces(look: Look, side: number): Piece[] {
 /** Ojos con órbita, cejas, boca y nariz ya van en la cabeza; aquí lo que se pinta encima. */
 function facePieces(look: Look): Piece[] {
   const pieces: Piece[] = []
+  const male = isMale(look)
   for (const side of [1, -1]) {
     const k = side > 0 ? 1 : HEAD_N - 1
-    const eye = onFace(5, k, 0.004)
+    const eye = onFace(5, k, 0.004, male)
     pieces.push({ geo: disc(eye.at, [0.027, 0.02], 0.01, eye.yaw), color: 0xffffff })
-    const pupil = onFace(5, k, 0.012)
+    const pupil = onFace(5, k, 0.012, male)
     pieces.push({ geo: disc([pupil.at[0] + 0.002, pupil.at[1] - 0.002, pupil.at[2] - side * 0.003], [0.012, 0.014], 0.008, pupil.yaw), color: 0x111111 })
-    const brow = onFace(6, k, 0.01)
+    const brow = onFace(6, k, 0.01, male)
     pieces.push({ geo: block([0.012, 0.012, 0.062], [brow.at[0] + 0.004, brow.at[1] + 0.008, brow.at[2]], 1, [side * 0.18, brow.yaw, 0]), color: look.hair })
     if (look.glasses) {
       // Montura angulosa: cuatro barras por lente, puente y patillas.
-      const c = onFace(5, k, 0.022)
+      const c = onFace(5, k, 0.022, male)
       const [x, y, z] = c.at
       const w = 0.036
       const h = 0.026
