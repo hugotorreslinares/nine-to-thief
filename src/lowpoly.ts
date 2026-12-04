@@ -573,6 +573,8 @@ function hairPieces(look: Look): Piece[] {
     const r = HEAD_ROWS[i] as (typeof HEAD_ROWS)[number]
     return { y: r.y, rx: r.rx + grow, rz: r.rz + grow, cx: r.cx - 0.004, zig: style === 'curly' ? 0.06 : 0 }
   })
+  // Remate sobre la coronilla de la piel (CROWN_Y) para que no asome un círculo de piel.
+  sections.push({ y: CROWN_Y + 0.016, rx: 0.05, rz: 0.045, cx: -0.02 })
   // La banda `b` va de la fila rows[b] a la siguiente. Al frente solo cubre la frente alta; atrás y a los lados baja por el cuello.
   const front = (k: number): boolean => [10, 11, 0, 1, 2].includes(k)
   const side = (k: number): boolean => [3, 9].includes(k)
@@ -580,6 +582,7 @@ function hairPieces(look: Look): Piece[] {
     style === 'balding'
       ? (k: number, b: number): boolean => b <= 1 && !front(k) // solo un aro bajo, sin la coronilla
       : (k: number, b: number): boolean => {
+          if (b >= rows.length - 1) return true
           const row = (rows[b] as number) ?? 0
           if (row >= 7) return true // casquete: cubre toda la parte alta
           if (row === 6) return !front(k) || (style === 'short' && [11, 0, 1].includes(k)) // flequillo sobre la frente
