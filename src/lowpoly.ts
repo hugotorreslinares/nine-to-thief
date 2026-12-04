@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Look } from './data.ts'
 import { LITE, PIXEL } from './device.ts'
 
@@ -157,10 +158,10 @@ function block(size: V3, at: V3, taper = 1, turn: V3 = [0, 0, 0]): THREE.BufferG
 }
 
 /** Losa hexagonal de frente hacia +x (ojos, boca): `half` = medio ancho en z y medio alto en y. */
-function disc(at: V3, half: readonly [number, number], depth: number, yaw = 0): THREE.BufferGeometry {
+function disc(at: V3, half: readonly [number, number], depth: number, yaw = 0, sides = 6): THREE.BufferGeometry {
   const hex = (x: number): V3[] =>
-    Array.from({ length: 6 }, (_, k) => {
-      const a = (k / 6) * Math.PI * 2 + Math.PI / 6
+    Array.from({ length: sides }, (_, k) => {
+      const a = (k / sides) * Math.PI * 2 + Math.PI / 6
       return [x, Math.sin(a) * half[1], Math.cos(a) * half[0]] as V3
     })
   const geo = prism(hex(0), hex(depth))
@@ -312,26 +313,61 @@ function skinPoint(i: number, k: number, male = false): V3 {
   return [base[0] + off[0], base[1] + off[1], base[2] + side * off[2]]
 }
 
-/** Cabeza con cráneo, mandíbula, barbilla, pómulos, nariz, órbitas y orejas en una sola malla. */
+/** Interpolación Catmull-Rom entre `b` y `c` (pasa por los cuatro puntos de control). */
+const spline = (a: V3, b: V3, c: V3, d: V3, t: number): V3 => {
+  const t2 = t * t
+  const t3 = t2 * t
+  const at = (n: 0 | 1 | 2): number => 0.5 * (2 * b[n] + (-a[n] + c[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t2 + (-a[n] + 3 * b[n] - 3 * c[n] + d[n]) * t3)
+  return [at(0), at(1), at(2)]
+}
+
+/** Piel de la cabeza: la rejilla de rasgos se subdivide con splines (pasa por cada punto) y se sombrea suave, como una cabeza redondeada. */
+function smoothSkin(rows: readonly (readonly V3[])[]): THREE.BufferGeometry {
+  const n = HEAD_N
+  const colsOut = n * 2
+  // Se duplican las columnas con una curva cerrada.
+  const wide = rows.map((row) => {
+    const out: V3[] = []
+    for (let k = 0; k < n; k++) {
+      const p = (m: number): V3 => row[(m + n) % n] as V3
+      out.push(p(k), spline(p(k - 1), p(k), p(k + 1), p(k + 2), 0.5))
+    }
+    return out
+  })
+  // Y las filas con una curva abierta.
+  const grid: V3[][] = []
+  for (let i = 0; i < wide.length; i++) {
+    grid.push(wide[i] as V3[])
+    if (i === wide.length - 1) break
+    const at = (m: number): readonly V3[] => wide[Math.min(wide.length - 1, Math.max(0, m))] as V3[]
+    grid.push(Array.from({ length: colsOut }, (_, k) => spline(at(i - 1)[k] as V3, at(i)[k] as V3, at(i + 1)[k] as V3, at(i + 2)[k] as V3, 0.5)))
+  }
+  const pos: number[] = []
+  for (const row of grid) for (const p of row) pos.push(...p)
+  const crown = pos.length / 3
+  pos.push(-0.02, CROWN_Y, 0)
+  pos.push(0.03, 1.296, 0)
+  const index: number[] = []
+  for (let i = 0; i < grid.length - 1; i++) {
+    for (let k = 0; k < colsOut; k++) {
+      const k2 = (k + 1) % colsOut
+      const [a, b, c, d] = [i * colsOut + k, i * colsOut + k2, (i + 1) * colsOut + k, (i + 1) * colsOut + k2]
+      index.push(a, d, b, a, c, d)
+    }
+  }
+  const top = (grid.length - 1) * colsOut
+  for (let k = 0; k < colsOut; k++) index.push(crown, top + ((k + 1) % colsOut), top + k, crown + 1, k, (k + 1) % colsOut)
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setIndex(index)
+  geo.computeVertexNormals()
+  return geo.toNonIndexed()
+}
+
+/** Cabeza con cráneo, mandíbula, barbilla, pómulos, nariz, órbitas y orejas. La piel es suave; las orejas, facetadas. */
 function head(male: boolean): THREE.BufferGeometry {
   const soup = new Soup()
   const rows = HEAD_ROWS.map((_, i) => Array.from({ length: HEAD_N }, (_, k) => skinPoint(i, k, male)))
-  for (let i = 0; i < rows.length - 1; i++) {
-    const [lower, upper] = [rows[i], rows[i + 1]] as [V3[], V3[]]
-    for (let k = 0; k < HEAD_N; k++) {
-      const k2 = (k + 1) % HEAD_N
-      soup.tri(lower[k] as V3, upper[k2] as V3, lower[k2] as V3)
-      soup.tri(lower[k] as V3, upper[k] as V3, upper[k2] as V3)
-    }
-  }
-  const crown: V3 = [-0.02, CROWN_Y, 0]
-  const topRow = rows[rows.length - 1] as V3[]
-  const chin: V3 = [0.03, 1.296, 0]
-  const bottomRow = rows[0] as V3[]
-  for (let k = 0; k < HEAD_N; k++) {
-    soup.tri(crown, topRow[(k + 1) % HEAD_N] as V3, topRow[k] as V3)
-    soup.tri(chin, bottomRow[k] as V3, bottomRow[(k + 1) % HEAD_N] as V3)
-  }
   // Orejas: prismas que nacen dentro del cráneo y salen de lado, más chicos por fuera.
   for (const side of [1, -1]) {
     const outline: readonly (readonly [number, number])[] = [
@@ -348,7 +384,12 @@ function head(male: boolean): THREE.BufferGeometry {
     const ear = prism(inner, outer)
     soup.pos.push(...(ear.getAttribute('position') as THREE.BufferAttribute).array)
   }
-  return soup.geometry()
+  const ears = soup.geometry()
+  const skin = smoothSkin(rows)
+  const merged = mergeGeometries([skin, ears])
+  skin.dispose()
+  ears.dispose()
+  return merged
 }
 
 /** Punto delante de la superficie, en la dirección del frente de esa columna, para pegar ojos y cejas. */
@@ -556,12 +597,26 @@ function armPieces(look: Look, side: number): Limb {
 function facePieces(look: Look): Piece[] {
   const pieces: Piece[] = []
   const male = isMale(look)
+  const skin = new THREE.Color(look.skin)
+  const irisColor = new THREE.Color(look.hair).getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? 0x4a7ab0 : 0x4b3322
+  const lid = skin.clone().lerp(new THREE.Color(0x24160f), 0.7).getHex()
+  const lip = skin.clone().lerp(new THREE.Color(0xb5524e), 0.45).getHex()
+  // Labios a ambos lados de la boca (la boca oscura se abre al asustarse).
+  pieces.push({ geo: disc([0.162, 1.425, 0], [0.034, 0.007], 0.012, 0, 8), color: lip })
+  pieces.push({ geo: disc([0.161, 1.396, 0], [0.028, 0.009], 0.012, 0, 8), color: lip })
   for (const side of [1, -1]) {
     const k = side > 0 ? 1 : HEAD_N - 1
+    // Ojo: esclerótica, iris con color, pupila, brillo y párpado marcado.
     const eye = onFace(5, k, 0.004, male)
-    pieces.push({ geo: disc(eye.at, [0.027, 0.02], 0.01, eye.yaw), color: 0xffffff })
-    const pupil = onFace(5, k, 0.012, male)
-    pieces.push({ geo: disc([pupil.at[0] + 0.002, pupil.at[1] - 0.002, pupil.at[2] - side * 0.003], [0.012, 0.014], 0.008, pupil.yaw), color: 0x111111 })
+    pieces.push({ geo: disc(eye.at, [0.027, 0.02], 0.01, eye.yaw, 10), color: 0xf4f1ec })
+    const iris = onFace(5, k, 0.011, male)
+    const toward = -side * 0.002 // la mirada va un pelín hacia la nariz
+    pieces.push({ geo: disc([iris.at[0] + 0.001, iris.at[1] - 0.001, iris.at[2] + toward], [0.0155, 0.0175], 0.006, iris.yaw, 10), color: irisColor })
+    const pupil = onFace(5, k, 0.016, male)
+    pieces.push({ geo: disc([pupil.at[0] + 0.001, pupil.at[1] - 0.001, pupil.at[2] + toward], [0.008, 0.009], 0.005, pupil.yaw, 8), color: 0x0c0c0c })
+    const glint = onFace(5, k, 0.02, male)
+    pieces.push({ geo: disc([glint.at[0] + 0.001, glint.at[1] + 0.006, glint.at[2] + toward - side * 0.004], [0.0035, 0.0035], 0.003, glint.yaw, 6), color: 0xffffff })
+    pieces.push({ geo: block([0.008, 0.006, 0.06], [eye.at[0] + 0.007, eye.at[1] + 0.019, eye.at[2]], 1, [0, eye.yaw, 0]), color: lid })
     const brow = onFace(6, k, 0.01, male)
     pieces.push({ geo: block([0.012, 0.012, 0.062], [brow.at[0] + 0.004, brow.at[1] + 0.008, brow.at[2]], 1, [side * 0.18, brow.yaw, 0]), color: look.hair })
     if (look.glasses) {
