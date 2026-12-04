@@ -8,6 +8,8 @@ import { EYE_Y, buildParts, loft, mouthGeometry, type Piece } from './lowpoly.ts
 import { surface, type Surface } from './surface.ts'
 
 const HEAD_Y = EYE_Y
+/** Tamaño general de las personas respecto a la geometría base (un poco más grandes para que se lean en la vista isométrica). */
+const SIZE = 1.12
 
 interface Limbs {
   readonly legs: readonly [THREE.Group, THREE.Group]
@@ -328,7 +330,7 @@ export function buildFigure(look: Look): THREE.Group {
   // Una llamada de dibujo por pieza móvil (cuerpo, cada pierna y brazo, antifaz, signo) en vez de decenas de mallas sueltas.
   bakeChildren(g, 0.55)
   for (const group of [mask, bang, ...legs, ...arms]) bakeChildren(group, 0.55)
-  const scale = look.scale ?? 1
+  const scale = (look.scale ?? 1) * SIZE
   g.scale.setScalar(scale)
   BASE_SCALE.set(g, scale)
   return g
