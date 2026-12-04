@@ -7,16 +7,15 @@ import {
 } from './data.ts'
 import { bakeChildren, mergeColored } from './bake.ts'
 import { loadClears, markCleared } from './clears.ts'
-import { PREORDER_URL, SUPPORT_URL } from './preorder.ts'
-import { PRESALE_LIMIT } from './presale.ts'
+import { SUPPORT_URL } from './preorder.ts'
 import { HORROR, LITE, TOUCH, TV } from './device.ts'
 import { buildFigure, baseScale, idleFigure, loadPersonFigure, reactFigure, setMask, swingLimbs, updateModels } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
-import { EMAIL_LEVELS, FREE_LEVELS, SPEED_BONUS_PERCENT } from './config.ts'
-import { COUNTS, DEMO_COUNTS, LEVELS, UNLOCKED_COUNTS } from './levels.ts'
+import { SPEED_BONUS_PERCENT } from './config.ts'
+import { COUNTS, DEMO_COUNTS, LEVELS } from './levels.ts'
 import { track } from './track.ts'
 import { FRESH, MAX_STARS, caught, steal, type Progress } from './progress.ts'
-import { PlayError, fetchPresaleLeft, close, idle, joinWaitlist, open, register, report, sendFeedback, type Account } from './session.ts'
+import { PlayError, close, idle, open, register, report, sendFeedback, type Account } from './session.ts'
 import { PAD_BUTTON, applyPick, type Picks } from './padState.ts'
 import { openCreator } from './creator.ts'
 import { mugshotCaption, mugshotHtml, mugshotSrc, posterHtml } from './poster.ts'
@@ -579,18 +578,7 @@ let phase: Phase = 'menu'
 /** Jugador del art toy; sin él se juega la demo, que no se guarda. */
 let account: Account | undefined
 let progress: Progress = FRESH
-const UNLOCK_KEY = 'ntt-email-unlocked'
-/** Quien dejó su correo en este navegador juega los niveles extra de la demo. */
-function loadUnlocked(): boolean {
-  try {
-    return localStorage.getItem(UNLOCK_KEY) === '1'
-  } catch (err) {
-    console.warn('Sin acceso a localStorage', err)
-    return false
-  }
-}
-let unlocked = EMAIL_LEVELS > 0 && loadUnlocked()
-const demoCounts = (): readonly number[] => (unlocked ? UNLOCKED_COUNTS : DEMO_COUNTS)
+const demoCounts = (): readonly number[] => DEMO_COUNTS
 let counts: readonly number[] = demoCounts()
 let level = 1
 let cfg: LevelConfig = levelConfig(1)
@@ -874,47 +862,8 @@ ui.innerHTML = `
     <div id="bannerText" class="text-xl md:text-3xl"></div>
     <div id="bannerRank" class="text-xl text-emerald-400 md:text-2xl"></div>
     <button id="shareBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-emerald-500 px-5 py-2 text-xl">${t('COMPARTIR')}</button>
-        ${PREORDER_URL ? `<button id="preorderBannerBtn" type="button" class="hidden cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-5 py-2 text-xl text-black [text-shadow:none]">${icon('shopping-cart')}${t('PREVENTA')}</button>` : ''}
-    <button id="unlockBannerBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-emerald-400 px-5 py-2 text-xl text-black [text-shadow:none]"></button>
-    <button id="waitBannerBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-pink-500 px-5 py-2 text-xl">${icon('bell')}${t('QUIERO MI ART TOY')}</button>
     <div id="bannerHint" class="text-base text-neutral-300 md:text-xl"></div>
   </div>
-  <dialog id="unlock" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-emerald-400 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-    <p class="font-gta mb-1 text-3xl text-emerald-400">${t('MÁS NIVELES')}</p>
-    <p class="mb-3 font-sans text-sm text-neutral-300">${t('Deja tu correo y juega {n} niveles más ahora mismo.', { n: EMAIL_LEVELS })}</p>
-    <form id="unlockForm" class="flex flex-col gap-2 font-sans">
-      <input id="unlockEmail" required type="email" maxlength="254" autocomplete="email" placeholder="${t('Tu correo')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
-      <label class="flex items-start gap-2 text-xs text-neutral-300"><input id="unlockConsent" required type="checkbox" class="mt-0.5" /><span>${t('Acepto recibir correos de Nine to Thief con novedades y ofertas del juego y del art toy. Puedo pedir que me borren cuando quiera.')}</span></label>
-      <p id="unlockStatus" class="min-h-5 text-sm text-neutral-300"></p>
-      <button id="unlockSend" class="font-gta cursor-pointer rounded bg-emerald-500 px-4 py-2 text-xl text-black disabled:opacity-50">${t('DESBLOQUEAR')}</button>
-      <button id="unlockClose" type="button" class="font-gta cursor-pointer rounded bg-neutral-700 px-4 py-1 text-lg text-white">${t('CERRAR')}</button>
-    </form>
-  </dialog>
-  <dialog id="waitlist" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-pink-400 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-    <p class="font-gta mb-1 text-3xl text-pink-400">${t('LISTA DE ESPERA')}</p>
-    <p class="mb-3 font-sans text-sm text-neutral-300">${t('Cada art toy es la llave de una partida completa de 10 niveles. Déjanos tu correo y te avisamos cuando salgan.')}</p>
-    <form id="waitForm" class="flex flex-col gap-2 font-sans">
-      <input id="waitEmail" required type="email" maxlength="254" autocomplete="email" placeholder="${t('Tu correo')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
-      <p id="waitStatus" class="min-h-5 text-sm text-neutral-300"></p>
-      <button id="waitSend" class="font-gta cursor-pointer rounded bg-pink-500 px-4 py-2 text-xl text-white disabled:opacity-50">${t('AVÍSENME')}</button>
-      <button id="waitClose" type="button" class="font-gta cursor-pointer rounded bg-neutral-700 px-4 py-1 text-lg text-white">${t('CERRAR')}</button>
-    </form>
-  </dialog>
-  ${PREORDER_URL ? `<dialog id="preorder" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 text-center text-white backdrop:bg-black/70">
-    <img src="/toy.webp" alt="" class="mx-auto mb-2 h-44 w-auto" />
-    <p class="font-gta mb-2 text-3xl text-yellow-300">${t('TU ART TOY DE NINE')}</p>
-    <ul class="mb-3 flex flex-col gap-1.5 text-left font-sans text-sm text-neutral-200">
-      <li>${icon('package')}${t('El art toy físico de Nine, con chip NFC')}</li>
-      <li>${icon('lock-open')}${t('Acércalo al celular y desbloquea los 10 niveles')}</li>
-      <li>${icon('save')}${t('Tu partida y tu progreso se guardan')}</li>
-      <li>${icon('tv')}${t('Juega en la tele y de a dos con celulares')}</li>
-      <li>${icon('mail')}${t('Te avisamos por correo cuándo llegará a tu casa')}</li>
-    </ul>
-    <p id="preorderLeft" class="font-gta mb-2 text-xl text-emerald-400"></p>
-    <a id="preorderGo" href="${PREORDER_URL}" target="_blank" rel="noopener noreferrer" class="font-gta block cursor-pointer rounded bg-yellow-400 px-4 py-2 text-xl text-black">${t('CONTINUAR AL PAGO')}</a>
-    <p class="mt-1 mb-2 font-sans text-xs text-neutral-400">${t('Pagarás de forma segura en Wompi.')}</p>
-    <button id="preorderClose" type="button" class="font-gta cursor-pointer rounded bg-neutral-700 px-4 py-1 text-lg text-white">${t('CERRAR')}</button>
-  </dialog>` : ''}
   <dialog id="feedback" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-emerald-400 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
     <p class="font-gta mb-1 text-3xl text-emerald-400">${t('TU OPINIÓN')}</p>
     <p class="mb-3 font-sans text-sm text-neutral-300">${t('Cuéntanos qué funcionó y qué no. Lo leo todo.')}</p>
@@ -946,16 +895,14 @@ ui.innerHTML = `
     <p id="challenge" class="ink hidden text-center text-lg text-pink-400 md:text-2xl"></p>
     <div class="flex flex-wrap items-center justify-center gap-2">
       ${SUPPORT_URL ? `<a id="supportBtn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('heart')}${t('APÓYAME · $5.000')}</a>` : ''}
-      ${PREORDER_URL ? `<button id="preorderBtn" type="button" class="ink cursor-pointer rounded-lg border-2 border-black bg-yellow-400 px-4 py-2 text-lg text-black [text-shadow:none]">${icon('shopping-cart')}${t('PREVENTA')}</button>` : ''}
-      <button id="waitBtn" class="ink cursor-pointer rounded-lg border-2 border-yellow-300 bg-neutral-900 text-yellow-300 hover:bg-neutral-800 px-4 py-2 text-lg">${icon('bell')}${t('QUIERO MI ART TOY')}</button>
       <button id="fbBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('message-square')}${t('OPINIÓN')}</button>
       <button id="createBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('user-plus')}${t('CREAR PERSONAJE')}</button>
       <button id="muteBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg"></button>
       <button id="langBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${lang === 'es' ? 'ENGLISH' : 'ESPAÑOL'}</button>
     </div>
     <dialog id="signup" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-      <p class="mb-1 text-3xl text-yellow-300">${t('ART TOY NUEVO')}</p>
-      <p class="mb-3 font-sans text-sm text-neutral-300">${t('Regístralo una sola vez. Después basta con acercarlo para seguir tu partida.')}</p>
+      <p class="mb-1 text-3xl text-yellow-300">${t('CUENTA NUEVA')}</p>
+      <p class="mb-3 font-sans text-sm text-neutral-300">${t('Regístrate una sola vez. Después basta con acercar tu etiqueta para seguir tu partida.')}</p>
       <form id="signupForm" class="flex flex-col gap-2 font-sans">
         <input id="signupName" required maxlength="24" autocomplete="name" placeholder="${t('Tu nombre')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
         <input id="signupEmail" required type="email" maxlength="254" autocomplete="email" placeholder="${t('Tu correo')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
@@ -1013,7 +960,7 @@ ui.innerHTML = `
         ${t('Creado por @mrmonomalo')}
       </a>
       <a href="/tv/" class="rounded-full border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-base font-bold text-white hover:brightness-110">${icon('tv')}${t('Descargar para Android TV')}</a>
-      <p>${t('Un juego y una colección de art toys. Sígueme en Instagram para ver los próximos personajes.')}</p>
+      <p>${t('Sígueme en Instagram para ver los próximos personajes.')}</p>
       <p class="text-xs text-neutral-500">
         ${t('Código abierto en')} <a href="https://github.com/hugotorreslinares/nine-to-thief" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline hover:text-sky-200">GitHub</a>
         · ${t('Todos los personajes y situaciones son ficticios.')}
@@ -1026,27 +973,6 @@ const dom = {
   menu: el<HTMLDivElement>('#menu'),
   account: el<HTMLParagraphElement>('#account'),
   challenge: el<HTMLParagraphElement>('#challenge'),
-  waitBtn: el<HTMLButtonElement>('#waitBtn'),
-  waitBannerBtn: el<HTMLButtonElement>('#waitBannerBtn'),
-  unlockBannerBtn: el<HTMLButtonElement>('#unlockBannerBtn'),
-  unlock: el<HTMLDialogElement>('#unlock'),
-  unlockForm: el<HTMLFormElement>('#unlockForm'),
-  unlockEmail: el<HTMLInputElement>('#unlockEmail'),
-  unlockStatus: el<HTMLParagraphElement>('#unlockStatus'),
-  unlockSend: el<HTMLButtonElement>('#unlockSend'),
-  unlockClose: el<HTMLButtonElement>('#unlockClose'),
-  preorderBtn: document.querySelector<HTMLButtonElement>('#preorderBtn'),
-  preorderBannerBtn: document.querySelector<HTMLButtonElement>('#preorderBannerBtn'),
-  preorder: document.querySelector<HTMLDialogElement>('#preorder'),
-  preorderClose: document.querySelector<HTMLButtonElement>('#preorderClose'),
-  preorderLeft: document.querySelector<HTMLParagraphElement>('#preorderLeft'),
-  preorderGo: document.querySelector<HTMLAnchorElement>('#preorderGo'),
-  waitlist: el<HTMLDialogElement>('#waitlist'),
-  waitForm: el<HTMLFormElement>('#waitForm'),
-  waitEmail: el<HTMLInputElement>('#waitEmail'),
-  waitStatus: el<HTMLParagraphElement>('#waitStatus'),
-  waitSend: el<HTMLButtonElement>('#waitSend'),
-  waitClose: el<HTMLButtonElement>('#waitClose'),
   fbBtn: el<HTMLButtonElement>('#fbBtn'),
   feedback: el<HTMLDialogElement>('#feedback'),
   fbForm: el<HTMLFormElement>('#fbForm'),
@@ -1164,10 +1090,8 @@ function renderMenu(): void {
   // textContent: el nombre lo escribió el jugador.
   dom.account.textContent = account
     ? `${account.name} · ${finished() ? t('OFICINA VACÍA') : t('NIVEL {n}', { n: progress.level })} · ${starsText()}`
-    : TV ? t('DEMO: solo los primeros {n} niveles. En tu celular abre tu art toy y toca "Jugar en la tele".', { n: FREE_LEVELS }) : t('DEMO: solo los primeros {n} niveles. Acerca tu art toy para jugar los 10 niveles.', { n: FREE_LEVELS })
+    : ''
   // Con art toy sobran la lista de espera y el cambio de idioma (recargar cerraría la sesión).
-  dom.waitBtn.classList.toggle('hidden', account !== undefined)
-  dom.preorderBtn?.classList.toggle('hidden', account !== undefined)
   // Con un art toy abierto en este celular se puede mandar la partida a la tele.
   dom.tvLinkBtn.classList.toggle('hidden', account === undefined || tagCode === undefined || TV)
   dom.langBtn.classList.toggle('hidden', account !== undefined)
@@ -1295,7 +1219,7 @@ function onSaveFailed(err: unknown): void {
   counts = demoCounts()
   progress = FRESH
   showMenu()
-  notify(t('Sesión terminada. Acerca tu art toy para continuar.'))
+  notify(t('Sesión terminada.'))
 }
 
 function signIn(next: Account): void {
@@ -1317,17 +1241,17 @@ let connecting = tagCode !== undefined
 
 if (tagCode) {
   dom.poster.classList.add('hidden')
-  dom.account.textContent = t('Conectando tu art toy…')
+  dom.account.textContent = t('Conectando tu cuenta…')
   open(tagCode).then((found) => {
     if (found) signIn(found)
     else {
-      dom.account.textContent = t('Art toy nuevo: regístralo para empezar')
+      dom.account.textContent = t('Cuenta nueva: regístrala para empezar')
       dom.signup.showModal()
     }
   }).catch((err: unknown) => {
     console.error(err)
     renderMenu()
-    notify(err instanceof PlayError && err.status === 404 ? t('Etiqueta no reconocida: juegas la demo') : t('No se pudo conectar: juegas la demo'))
+    notify(err instanceof PlayError && err.status === 404 ? t('Etiqueta no reconocida') : t('No se pudo conectar'))
   }).finally(() => { connecting = false })
 
   dom.signupForm.addEventListener('submit', (e) => {
@@ -1527,51 +1451,7 @@ dom.shareBtn.addEventListener('click', (e) => {
 
 // ---------- Lista de espera e idioma ----------
 
-function openWaitlist(e: Event): void {
-  e.stopPropagation()
-  dom.waitlist.showModal()
-}
-dom.waitBtn.addEventListener('click', openWaitlist)
 dom.createBtn.addEventListener('click', () => openCreator({ newModels, onChanged: reloadToMenu }))
-dom.waitBannerBtn.addEventListener('click', openWaitlist)
-dom.waitClose.addEventListener('click', () => dom.waitlist.close())
-dom.unlockBannerBtn.addEventListener('click', (e) => {
-  e.stopPropagation()
-  dom.unlock.showModal()
-})
-dom.unlockClose.addEventListener('click', () => dom.unlock.close())
-dom.unlockForm.addEventListener('submit', (e) => {
-  e.preventDefault()
-  dom.unlockSend.disabled = true
-  joinWaitlist(dom.unlockEmail.value, lang, 'demo').then(() => {
-    unlocked = true
-    try {
-      localStorage.setItem(UNLOCK_KEY, '1')
-    } catch (err) {
-      console.warn('Sin acceso a localStorage', err)
-    }
-    track('demo_unlock')
-    counts = demoCounts()
-    dom.unlock.close()
-    dom.unlockSend.disabled = false
-    startLevel() // sigue con el primer nivel nuevo
-  }).catch((err: unknown) => {
-    console.error(err)
-    dom.unlockSend.disabled = false
-    dom.unlockStatus.textContent = err instanceof PlayError && err.status === 400 ? t('Revisa tu correo') : t('No se pudo guardar. Inténtalo de nuevo.')
-  })
-})
-dom.waitForm.addEventListener('submit', (e) => {
-  e.preventDefault()
-  dom.waitSend.disabled = true
-  joinWaitlist(dom.waitEmail.value, lang).then(() => {
-    dom.waitStatus.textContent = t('Listo. Te avisaremos cuando salgan.')
-  }).catch((err: unknown) => {
-    console.error(err)
-    dom.waitSend.disabled = false
-    dom.waitStatus.textContent = err instanceof PlayError && err.status === 400 ? t('Revisa tu correo') : t('No se pudo guardar. Inténtalo de nuevo.')
-  })
-})
 
 let rating = 0
 const stars = [1, 2, 3, 4, 5].map((n) => {
@@ -1592,29 +1472,6 @@ dom.fbBtn.addEventListener('click', (e) => {
   dom.feedback.showModal()
 })
 dom.fbClose.addEventListener('click', () => dom.feedback.close())
-/** Muestra cuántas unidades quedan; agotada, quita el botón de pago. Si no se pudo consultar, no se promete nada. */
-function renderPresale(left: number | undefined): void {
-  const soldOut = left !== undefined && left <= 0
-  if (dom.preorderLeft) {
-    dom.preorderLeft.textContent = left === undefined ? '' : soldOut ? t('PREVENTA AGOTADA') : t('Quedan {n} de {max} en preventa', { n: left, max: PRESALE_LIMIT })
-    dom.preorderLeft.classList.toggle('text-red-400', soldOut)
-    dom.preorderLeft.classList.toggle('text-emerald-400', !soldOut)
-  }
-  dom.preorderGo?.classList.toggle('hidden', soldOut)
-  for (const opener of [dom.preorderBtn, dom.preorderBannerBtn]) {
-    if (opener) opener.innerHTML = icon('shopping-cart') + (soldOut ? t('AGOTADO') : t('PREVENTA'))
-  }
-}
-
-if (PREORDER_URL) fetchPresaleLeft().then(renderPresale)
-for (const opener of [dom.preorderBtn, dom.preorderBannerBtn]) {
-  opener?.addEventListener('click', (e) => {
-    e.stopPropagation() // el cartel entero avanza de nivel al tocarlo
-    dom.preorder?.showModal()
-    void fetchPresaleLeft().then(renderPresale) // cifra al día cada vez que se abre
-  })
-}
-dom.preorderClose?.addEventListener('click', () => dom.preorder?.close())
 dom.fbForm.addEventListener('submit', (e) => {
   e.preventDefault()
   if (rating === 0) {
@@ -1652,9 +1509,6 @@ function showBanner(title: string, color: string, text: string, hint: string): v
   stopStealing()
   shot = undefined
   dom.mugshot.classList.add('hidden')
-  dom.waitBannerBtn.classList.add('hidden')
-  dom.unlockBannerBtn.classList.add('hidden')
-  dom.preorderBannerBtn?.classList.add('hidden')
   dom.bannerRank.textContent = ''
   dom.shareBtn.textContent = t('COMPARTIR')
   dom.shareBtn.classList.toggle('hidden', bestLevel === 0)
@@ -1816,16 +1670,7 @@ function win(): void {
   const more = pick('Toca para seguir', 'OK: siguiente nivel', 'ENTER: siguiente nivel')
   const back = pick('Toca para volver al menú', 'OK: volver al menú', 'ENTER: volver al menú')
   if (!finished()) showBanner('MISSION PASSED!', 'text-yellow-300', t('Nivel {level} superado con {s} s de sobra', { level, s: spare }), more)
-  else if (account) showBanner(t('OFICINA VACÍA'), 'text-yellow-300', t('Te lo robaste todo. No queda nada.'), back)
-  else {
-    showBanner(t('DEMO SUPERADA'), 'text-yellow-300', t('Acerca tu art toy para jugar los 10 niveles y guardar tu partida.'), back)
-    dom.waitBannerBtn.classList.remove('hidden')
-    dom.preorderBannerBtn?.classList.remove('hidden')
-    if (!unlocked && EMAIL_LEVELS > 0) {
-      dom.unlockBannerBtn.innerHTML = icon('mail') + t('+{n} NIVELES GRATIS CON TU CORREO', { n: EMAIL_LEVELS })
-      dom.unlockBannerBtn.classList.remove('hidden')
-    }
-  }
+  else showBanner(t('OFICINA VACÍA'), 'text-yellow-300', t('Te lo robaste todo. No queda nada.'), back)
   // Título que entra con rebote y una segunda lluvia de confeti mientras se lee.
   if (!LITE) dom.bannerTitle.classList.add('pop-in')
   setTimeout(() => {
@@ -2145,10 +1990,10 @@ function enterWithToy(code: string): void {
   dom.poster.classList.add('hidden')
   open(code).then((found) => {
     if (found) signIn(found)
-    else notify(t('Art toy nuevo: regístralo primero en tu celular'))
+    else notify(t('Cuenta nueva: regístrala primero en tu celular'))
   }).catch((err: unknown) => {
     console.error(err)
-    notify(err instanceof PlayError && err.status === 404 ? t('Etiqueta no reconocida: juegas la demo') : t('No se pudo conectar: juegas la demo'))
+    notify(err instanceof PlayError && err.status === 404 ? t('Etiqueta no reconocida') : t('No se pudo conectar'))
   })
 }
 
@@ -2269,7 +2114,7 @@ dom.tvLinkForm.addEventListener('submit', (e) => {
 })
 
 addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || dom.waitlist.open || dom.unlock.open || dom.preorder?.open || document.querySelector('dialog[open]')) return // escribiendo, o con la lista de espera abierta
+  if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return // escribiendo, o con la lista de espera abierta
   const id = keyId(e)
   // Jugando, las flechas y OK no deben mover el foco ni pulsar botones de la interfaz.
   if (phase === 'playing' && (id.startsWith('Arrow') || id === 'Enter')) e.preventDefault()
