@@ -79,6 +79,8 @@ export const EN: Readonly<Record<string, string>> = {
   'No se pudo borrar en este dispositivo': 'Could not delete on this device',
   'Tu personaje': 'Your character',
   'MODO TERROR': 'HORROR MODE',
+  'VERSIÓN PIXEL': 'PIXEL VERSION',
+  'VERSIÓN NORMAL': 'NORMAL VERSION',
   'ROBA LA OFICINA SIN QUE TE VEAN': 'STEAL THE OFFICE WITHOUT GETTING CAUGHT',
   'Preparando el mando…': 'Getting the controller ready…',
   'Escanea con tu celular para controlar': 'Scan with your phone to play',

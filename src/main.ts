@@ -2136,11 +2136,19 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(keyId(e)))
 dom.poster.addEventListener('click', confirm)
 // Los dos botones de la portada eligen la versión: la del modo actual empieza ya; la otra recarga con (o sin) ?modo=terror y salta la portada.
+document.getElementById('playPixel')?.addEventListener('click', (e) => {
+  e.stopPropagation()
+  const url = new URL(location.href)
+  if (PIXEL) url.searchParams.delete('estilo')
+  else url.searchParams.set('estilo', 'pixel')
+  sessionStorage.setItem(SKIP_POSTER_KEY, '1')
+  location.assign(url)
+})
 for (const [id, horror] of [['playNormal', false], ['playHorror', true]] as const) {
   document.getElementById(id)?.addEventListener('click', (e) => {
     e.stopPropagation()
     if (horror === HORROR) return confirm()
-    const url = new URL(location.href)
+    const url = new URL(location.href) // conserva el resto de parámetros, como ?estilo=pixel
     if (horror) url.searchParams.set('modo', 'terror')
     else url.searchParams.delete('modo')
     sessionStorage.setItem(SKIP_POSTER_KEY, '1')

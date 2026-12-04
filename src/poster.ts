@@ -1,5 +1,5 @@
 import type { Character } from './data.ts'
-import { TV } from './device.ts'
+import { PIXEL, TV } from './device.ts'
 import { t } from './i18n.ts'
 
 /** Ruta de la foto de fichaje (generada con IA, ver scripts/mugshots.ts) y texto de su pie. */
@@ -34,6 +34,7 @@ export function posterHtml(): string {
           : `<div class="mt-5 flex gap-3 text-[min(2.6vw,3.4vh)] leading-none">
         <button id="playNormal" class="pointer-events-auto cursor-pointer rounded-lg border-[3px] border-black bg-yellow-300 px-[1.2em] py-[0.5em] text-black transition hover:bg-yellow-200">${t('JUGAR')}</button>
         <button id="playHorror" class="pointer-events-auto cursor-pointer rounded-lg border-[3px] border-black bg-neutral-900 px-[1.2em] py-[0.5em] text-red-300 transition hover:bg-neutral-800">${t('MODO TERROR')}</button>
+        <button id="playPixel" class="pointer-events-auto cursor-pointer rounded-lg border-[3px] border-black bg-sky-300 px-[1.2em] py-[0.5em] text-black transition hover:bg-sky-200">${t(PIXEL ? 'VERSIÓN NORMAL' : 'VERSIÓN PIXEL')}</button>
       </div>`
       }
     </div>`
