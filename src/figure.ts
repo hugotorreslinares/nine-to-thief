@@ -50,6 +50,16 @@ interface ModelRig {
   readonly lean: THREE.Group
   /** Piernas del modelo (pivote en la cadera); vacío si el modelo no las trae separadas. */
   readonly legs: readonly THREE.Object3D[]
+  /** Brazos del modelo (pivote en el hombro); vacío si no los trae separados. */
+  readonly arms: readonly THREE.Object3D[]
+  /** Animaciones del esqueleto (modelos de Kenney): quieto y caminando, mezcladas según la velocidad. */
+  readonly clips?: { readonly idle: THREE.AnimationAction; readonly walk: THREE.AnimationAction }
+}
+const MIXERS = new Set<THREE.AnimationMixer>()
+
+/** Avanza las animaciones de esqueleto de todos los modelos; se llama una vez por frame. */
+export function updateModels(dt: number): void {
+  for (const mixer of MIXERS) mixer.update(dt)
 }
 const MODELS = new WeakMap<THREE.Group, ModelRig>()
 
@@ -74,8 +84,19 @@ export async function loadModelFigure(url: string, height: number): Promise<THRE
     facing.add(gltf.scene)
     lean.add(facing)
     g.add(lean)
-    const legs = ['leg_l', 'leg_r'].flatMap((name) => gltf.scene.getObjectByName(name) ?? [])
-    MODELS.set(g, { lean, legs })
+    const find = (names: readonly string[]): THREE.Object3D[] => names.flatMap((name) => gltf.scene.getObjectByName(name) ?? [])
+    // Nine trae `leg_l`/`leg_r`; los modelos de Kenney, `leg-left`/`leg-right` y `arm-left`/`arm-right`.
+    const legs = find(['leg_l', 'leg_r']).concat(find(['leg-left', 'leg-right']))
+    const arms = find(['arm-left', 'arm-right'])
+    const idleClip = THREE.AnimationClip.findByName(gltf.animations, 'idle')
+    const walkClip = THREE.AnimationClip.findByName(gltf.animations, 'walk')
+    let clips: ModelRig['clips']
+    if (idleClip && walkClip) {
+      const mixer = new THREE.AnimationMixer(gltf.scene)
+      MIXERS.add(mixer)
+      clips = { idle: mixer.clipAction(idleClip).play(), walk: mixer.clipAction(walkClip).play() }
+    }
+    MODELS.set(g, { lean, legs, arms, clips })
     return g
   } catch (err) {
     console.warn(`No se pudo cargar el modelo ${url}`, err)
@@ -99,11 +120,20 @@ export const baseScale = (fig: THREE.Group): number => BASE_SCALE.get(fig) ?? 1
 export function swingLimbs(fig: THREE.Group, angle: number): void {
   // Un modelo mueve las piernas desde la cadera (si las trae) y se inclina un poco, como una figura de vinilo.
   const rig = MODELS.get(fig)
+  if (rig?.clips) {
+    const walking = Math.min(1, Math.abs(angle) / 0.3)
+    rig.clips.walk.setEffectiveWeight(walking)
+    rig.clips.idle.setEffectiveWeight(1 - walking)
+    return
+  }
   if (rig) {
     rig.lean.rotation.x = angle * 0.1
     const [left, right] = rig.legs
     if (left) left.rotation.x = angle * 0.8
     if (right) right.rotation.x = -angle * 0.8
+    const [armL, armR] = rig.arms
+    if (armL) armL.rotation.x = -angle * 0.8
+    if (armR) armR.rotation.x = angle * 0.8
     return
   }
   const limbs = LIMBS.get(fig)
