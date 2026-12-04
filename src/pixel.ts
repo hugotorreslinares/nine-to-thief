@@ -68,7 +68,11 @@ export class PixelPass {
 
   private readonly renderer: THREE.WebGLRenderer
 
-  constructor(renderer: THREE.WebGLRenderer) {
+  private readonly rows: number
+
+  /** `rows`: alto en pixeles de arte; más filas, más detalle. */
+  constructor(renderer: THREE.WebGLRenderer, rows = ART_PIXELS_TALL) {
+    this.rows = rows
     this.renderer = renderer
     this.target.depthTexture = new THREE.DepthTexture(2, 2)
     this.target.depthTexture.minFilter = THREE.NearestFilter
@@ -94,7 +98,7 @@ export class PixelPass {
 
   /** `width` y `height` en pixeles de pantalla. */
   setSize(width: number, height: number): void {
-    const h = ART_PIXELS_TALL
+    const h = this.rows
     const w = Math.max(2, Math.round((width / height) * h))
     this.target.setSize(w, h)
     this.target.depthTexture?.dispose()

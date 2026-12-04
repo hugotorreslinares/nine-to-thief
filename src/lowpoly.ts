@@ -526,9 +526,9 @@ function armPieces(look: Look, side: number): Limb {
   const formal = look.tie !== undefined
   const sleeve = look.top
   const upper: Section[] = [
-    { y: 0.075, rx: 0.02, rz: 0.026 }, // hombro redondeado
-    { y: 0.05, rx: 0.05, rz: 0.056 },
-    { y: 0.0, rx: 0.07, rz: 0.07 }, // deltoides
+    { y: 0.03, rx: 0.03, rz: 0.036 }, // hombro: sigue la línea del torso, sin sobresalir
+    { y: 0.01, rx: 0.056, rz: 0.06 },
+    { y: -0.04, rx: 0.066, rz: 0.066 }, // deltoides
     { y: -0.1, rx: 0.062, rz: 0.062 }, // bíceps
     { y: -0.2, rx: 0.054, rz: 0.054 },
     { y: -0.29, rx: 0.052, rz: 0.052, cx: -0.004 }, // codo
@@ -542,7 +542,7 @@ function armPieces(look: Look, side: number): Limb {
     { y: -0.5, rx: 0.042, rz: 0.044 },
     { y: -0.55, rx: 0.036, rz: 0.04 }, // muñeca
   ]
-  const sleeveK = 1.14
+  const sleeveK = 1.08
   const scale = (sections: Section[], factor: number): Section[] => sections.map((x) => ({ ...x, rx: x.rx * factor, rz: x.rz * factor }))
   // La manga corta termina en el codo; la formal llega a la muñeca con puño blanco.
   const top: Piece[] = [{ geo: loft(scale(upper, sleeveK), { n: SIDES }), color: sleeve }]
@@ -809,6 +809,6 @@ export function buildParts(look: Look): Parts {
     hipY: HIP_Y,
     shoulderY: SHOULDER_Y,
     legZ: 0.098 * wide,
-    armZ: 0.222 * wide + 0.03,
+    armZ: 0.2 * wide + 0.02,
   }
 }

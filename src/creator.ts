@@ -11,6 +11,8 @@ import { PixelPass } from './pixel.ts'
 
 const W = 320
 const H = 400
+/** En pixel art el lienzo es el doble de grande, para que la cara tenga más píxeles. */
+const SCALE = PIXEL ? 2 : 1
 const KEYS = Object.keys(SLIDERS) as (keyof Levels)[]
 
 const LABELS: Record<keyof Levels, string> = {
@@ -51,7 +53,7 @@ export function openCreator({ newModels, onChanged }: Options): void {
     <p class="font-gta mb-3 text-3xl text-yellow-300">${t('CREAR PERSONAJE')}</p>
     <div class="flex flex-col gap-5 md:flex-row">
       <div class="flex flex-col items-center gap-3 md:w-80 md:shrink-0">
-        <canvas id="crPreview" width="${W}" height="${H}" class="h-auto w-full max-w-80 rounded-lg border-2 border-neutral-700"></canvas>
+        <canvas id="crPreview" width="${W * SCALE}" height="${H * SCALE}" class="h-auto w-full max-w-80 rounded-lg border-2 border-neutral-700"></canvas>
         <input id="crName" maxlength="14" autocomplete="off" aria-label="${t('Nombre')}" class="font-gta w-full max-w-80 rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-center text-2xl text-white select-text" />
         <button id="crRoll" type="button" class="font-gta w-full max-w-80 cursor-pointer rounded-lg border-2 border-yellow-300 bg-yellow-300 px-4 py-2 text-xl text-black hover:bg-yellow-200">${icon('dices')}${t('OTRO AL AZAR')}</button>
       </div>
@@ -89,9 +91,9 @@ export function openCreator({ newModels, onChanged }: Options): void {
   const canvas = q<HTMLCanvasElement>('crPreview')
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !PIXEL, preserveDrawingBuffer: true })
   renderer.setPixelRatio(PIXEL ? 1 : Math.min(devicePixelRatio, 2))
-  renderer.setSize(W, H, false)
-  const pixelPass = PIXEL ? new PixelPass(renderer) : undefined
-  pixelPass?.setSize(W, H)
+  renderer.setSize(W * SCALE, H * SCALE, false)
+  const pixelPass = PIXEL ? new PixelPass(renderer, 720) : undefined
+  pixelPass?.setSize(W * SCALE, H * SCALE)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x23242c)
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0x7f8399, 1.7))
