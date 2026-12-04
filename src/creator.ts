@@ -4,6 +4,8 @@ import { BUDGET, NO_LEVELS, SLIDERS, cleanName, randomLevels, randomLook, readDr
 import { buildFigure, loadPersonFigure, setMask } from './figure.ts'
 import { t } from './i18n.ts'
 import { icon } from './icons.ts'
+import { PIXEL } from './device.ts'
+import { PixelPass } from './pixel.ts'
 
 /** Creador de personaje: figura al azar a la izquierda, sliders y poder a la derecha. Se guarda solo en este dispositivo. */
 
@@ -85,9 +87,11 @@ export function openCreator({ newModels, onChanged }: Options): void {
   // ---------- Vista previa ----------
 
   const canvas = q<HTMLCanvasElement>('crPreview')
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !PIXEL, preserveDrawingBuffer: true })
+  renderer.setPixelRatio(PIXEL ? 1 : Math.min(devicePixelRatio, 2))
   renderer.setSize(W, H, false)
+  const pixelPass = PIXEL ? new PixelPass(renderer) : undefined
+  pixelPass?.setSize(W, H)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x23242c)
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0x7f8399, 1.7))
@@ -127,7 +131,8 @@ export function openCreator({ newModels, onChanged }: Options): void {
     clock += 1 / 60
     // Las figuras miran a +x: giran para ponerse de frente y se mecen despacio.
     holder.rotation.y = -Math.PI / 2 + Math.sin(clock * 0.8) * 0.55
-    renderer.render(scene, camera)
+    if (pixelPass) pixelPass.render(scene, camera)
+    else renderer.render(scene, camera)
     raf = requestAnimationFrame(tick)
   }
   tick()
@@ -136,7 +141,8 @@ export function openCreator({ newModels, onChanged }: Options): void {
     const swing = holder.rotation.y
     holder.rotation.y = -Math.PI / 2
     frame(true)
-    renderer.render(scene, camera)
+    if (pixelPass) pixelPass.render(scene, camera)
+    else renderer.render(scene, camera)
     const url = canvas.toDataURL('image/jpeg', 0.82)
     holder.rotation.y = swing
     frame(false)
