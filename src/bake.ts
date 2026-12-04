@@ -45,7 +45,12 @@ export function mergeColored(
     const count = geo.getAttribute('position').count
     const colors = new Float32Array(count * 3)
     const { r, g, b } = mesh.material.color
-    for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3)
+    // Si la pieza trae su propio sombreado de vértices (oclusión falsa), se multiplica por el color.
+    const shade = geo.getAttribute('color')
+    for (let i = 0; i < count; i++) {
+      const k = shade ? shade.getX(i) : 1
+      colors.set([r * k, g * k, b * k], i * 3)
+    }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     return geo
   })
@@ -64,6 +69,7 @@ export function bakeChildren(group: THREE.Object3D, roughness: number): THREE.Me
   const merged = mergeColored(parts, roughness)
   if (!merged) return undefined
   merged.castShadow = true
+  merged.receiveShadow = true // las figuras se dan sombra a sí mismas: barbilla, brazos sobre el torso
   group.remove(...parts)
   group.add(merged)
   return merged

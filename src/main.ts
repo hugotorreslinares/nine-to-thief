@@ -132,6 +132,7 @@ probe?.getExtension('WEBGL_lose_context')?.loseContext() // el sondeo no debe ga
 const renderer = new (hasWebGL2 ? THREE.WebGLRenderer : THREE.WebGL1Renderer)({ canvas, antialias: !LITE && !PIXEL, alpha: true })
 const pixelPass = PIXEL ? new PixelPass(renderer) : undefined
 renderer.shadowMap.enabled = !LITE
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false // las sombras se redibujan una de cada dos veces (ver frame)
 
 // ?modelos=nuevos pone a todos los personajes (menos el protagonista) los modelos de Quaternius; sin el parámetro, las figuras de siempre.
@@ -167,7 +168,9 @@ const sun = new THREE.DirectionalLight(0xfff2dd, HORROR ? 0 : 2)
 sun.position.set(MAP.w / 2 - 10, 26, MAP.d / 2 + 9)
 sun.target.position.set(MAP.w / 2, 0, MAP.d / 2)
 sun.castShadow = !LITE && !HORROR
-sun.shadow.mapSize.setScalar(1024)
+sun.shadow.mapSize.setScalar(2048)
+sun.shadow.normalBias = 0.03
+sun.shadow.bias = -0.0004
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 })
 scene.add(sun, sun.target)
 

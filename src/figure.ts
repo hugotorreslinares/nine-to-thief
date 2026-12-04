@@ -22,6 +22,25 @@ interface Limbs {
 const ELBOW_REST = 0.22
 const LIMBS = new WeakMap<THREE.Group, Limbs>()
 const MASKS = new WeakMap<THREE.Group, THREE.Group>()
+/**
+ * Oclusión ambiental falsa: oscurece los vértices cerca de los extremos de cada pieza larga (cuello, codos, rodillas,
+ * bajos), donde se juntan con otra pieza. Va en el atributo `color`, que `mergeColored` multiplica por el color del material.
+ */
+function occlude(geo: THREE.BufferGeometry): void {
+  geo.computeBoundingBox()
+  const box = geo.boundingBox
+  const pos = geo.getAttribute('position')
+  if (!box || box.max.y - box.min.y < 0.12) return
+  const height = box.max.y - box.min.y
+  const shade = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    const t = (pos.getY(i) - box.min.y) / height
+    const d = Math.min(1, Math.min(t, 1 - t) / 0.14)
+    shade.fill(0.78 + 0.22 * d * d * (3 - 2 * d), i * 3, i * 3 + 3)
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(shade, 3))
+}
+
 /** Boca y signo de exclamación de las figuras de piezas, para la reacción al ver a un ladrón. */
 interface Reaction {
   readonly mouth: THREE.Mesh
@@ -208,10 +227,10 @@ export async function loadPersonFigure(look: Look, height: number): Promise<THRE
 
 /** Pone o quita el antifaz de ladrón. */
 export function setMask(fig: THREE.Group, on: boolean): void {
-  if (MODELS.has(fig)) return // el modelo lleva el antifaz puesto siempre
+  // Los personajes ya no llevan antifaz: el grupo existe pero nunca se muestra.
+  void on
   const mask = MASKS.get(fig)
-  if (!mask) throw new Error('Figura sin antifaz registrado')
-  mask.visible = on
+  if (mask) mask.visible = false
 }
 
 /** Escala base de cada figura (look.scale): la respiración se aplica sobre ella, no sobre 1. */
@@ -296,6 +315,7 @@ export function buildFigure(look: Look): THREE.Group {
   }
   const attach = (pieces: readonly Piece[], parent: THREE.Object3D): void => {
     for (const { geo, color } of pieces) {
+      occlude(geo)
       const mesh = new THREE.Mesh(geo, mat(color))
       mesh.castShadow = true
       parent.add(mesh)
@@ -332,7 +352,7 @@ export function buildFigure(look: Look): THREE.Group {
   // Boca (se abre al asustarse) y "!" sobre la cabeza.
   const mouth = new THREE.Mesh(mouthGeometry(), mat(0x5a1d1d))
   mouth.scale.set(0.012, 0.012, 0.045)
-  mouth.position.set(0.158, 1.41, 0)
+  mouth.position.set(0.147, 1.41, 0)
   mouth.userData.keep = true // se anima: no entra en la fusión
   g.add(mouth)
   const bang = new THREE.Group()

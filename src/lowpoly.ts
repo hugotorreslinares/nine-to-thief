@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Look } from './data.ts'
 import { LITE, PIXEL } from './device.ts'
 
@@ -15,7 +15,7 @@ export interface Piece {
   readonly color: number
 }
 
-const SIDES = LITE ? 6 : PIXEL ? 16 : 8
+const SIDES = LITE ? 6 : PIXEL ? 16 : 12
 const HEAD_N = 12
 
 // ---------- Utilidades de malla ----------
@@ -37,11 +37,20 @@ class Soup {
     if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) this.tri(a, c, b)
     else this.tri(a, b, c)
   }
-  geometry(): THREE.BufferGeometry {
+  /** Con `smooth`, las caras comparten normales en los vértices: se ve redondeado en vez de facetado. */
+  geometry(smooth = false): THREE.BufferGeometry {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
-    geo.computeVertexNormals()
-    return geo
+    if (!smooth) {
+      geo.computeVertexNormals()
+      return geo
+    }
+    const joined = mergeVertices(geo)
+    geo.dispose()
+    joined.computeVertexNormals()
+    const flat = joined.toNonIndexed()
+    joined.dispose()
+    return flat
   }
 }
 
@@ -120,7 +129,7 @@ export function loft(input: readonly Section[], { n = SIDES, top = true, bottom 
   const topRing = rings[rings.length - 1]
   if (capBottom && bottomRing) cap(bottomRing, false)
   if (capTop && topRing) cap(topRing, true)
-  return soup.geometry()
+  return soup.geometry(!PIXEL) // en pixel art se queda facetado: el tramado marca mejor los planos
 }
 
 /** Sólido entre dos contornos de igual número de puntos (como una caja con tapa menor); las caras se orientan solas. */
@@ -257,50 +266,31 @@ function headPoint(i: number, k: number, grow = 0): V3 {
   return [r.cx + (r.rx * back + grow) * Math.cos(a), r.y, (r.rz + grow) * Math.sin(a)]
 }
 
-/** Rasgos: cuánto se desplazan (dx adelante, dy arriba, dz hacia fuera) los puntos de cada fila y columna (0 = frente, 6 = nuca). */
+/** Rasgos suaves de la piel: cuánto se desplazan (dx adelante, dy arriba, dz hacia fuera) los puntos de cada fila y columna (0 = frente, 6 = nuca). La nariz y los labios son piezas aparte. */
 const FACE: Readonly<Record<string, V3>> = {
-  '0:0': [0.02, 0, 0], // punta de la barbilla
-  '1:0': [0.025, 0, 0],
-  '1:1': [0.012, 0, 0],
-  '2:0': [0.008, 0, 0],
-  '3:0': [0.02, 0, 0], // surco bajo la nariz y labio
-  '4:0': [0.055, 0, 0], // punta de la nariz
-  '4:1': [0.014, 0, -0.006], // aleta de la nariz
-  '4:2': [0.014, 0, 0.008], // pómulo
-  '4:3': [0, 0, 0.006],
-  '5:0': [0.028, 0, 0], // puente de la nariz
-  '5:1': [-0.022, 0, 0], // órbita del ojo, hundida
-  '5:2': [-0.008, 0, 0],
-  '6:0': [0.008, 0, 0], // entrecejo
-  '6:1': [0.02, 0, 0], // ceja que sobresale sobre la órbita
-  '6:2': [0.012, 0, 0],
-  '3:3': [0, 0, -0.008], // mejilla hundida bajo el pómulo
-  '2:3': [0, 0, -0.012], // ángulo de la mandíbula
-  '2:2': [0, 0, -0.006],
+  '0:0': [0.016, 0, 0], // punta de la barbilla
+  '1:0': [0.022, 0, 0],
+  '2:0': [0.006, 0, 0],
+  '4:2': [0, 0, 0.01], // pómulo
+  '5:1': [-0.01, 0, 0], // órbita del ojo
+  '5:2': [-0.004, 0, 0],
+  '6:0': [0.006, 0, 0], // entrecejo
+  '6:1': [0.012, 0, 0], // arco de la ceja
+  '3:3': [0, 0, -0.006], // mejilla bajo el pómulo
+  '2:3': [0, 0, -0.008], // ángulo de la mandíbula
 }
 
-/** Rostro masculino (referencia facetada): mandíbula cuadrada, barbilla fuerte, arco de las cejas marcado, ojos hundidos, nariz larga y pómulos anchos. */
+/** Rostro masculino: mandíbula más cuadrada, barbilla más fuerte, cejas y pómulos más marcados. */
 const FACE_MALE: Readonly<Record<string, V3>> = {
   ...FACE,
-  '0:0': [0.032, 0, 0],
-  '1:0': [0.04, 0, 0.0],
-  '1:1': [0.022, 0, 0.018], // barbilla cuadrada
-  '1:2': [0, 0, 0.014],
-  '2:0': [0.014, 0, 0],
-  '2:2': [0, 0, 0.014], // ángulo de la mandíbula
-  '2:3': [0, 0, 0.006],
-  '3:3': [0, 0, 0.002],
-  '4:0': [0.078, 0, 0], // nariz larga y recta
-  '4:1': [0.022, 0, -0.01],
-  '4:2': [0.02, 0, 0.016], // pómulo ancho
-  '4:3': [0, 0, 0.012],
-  '5:0': [0.046, 0, 0],
-  '5:1': [-0.036, 0, 0], // ojos hundidos
-  '5:2': [-0.012, 0, 0],
-  '6:0': [0.024, 0, 0],
-  '6:1': [0.04, 0, 0], // arco de las cejas
-  '6:2': [0.024, 0, 0],
-  '7:0': [0.01, 0, 0],
+  '0:0': [0.024, 0, 0],
+  '1:0': [0.03, 0, 0],
+  '1:1': [0.012, 0, 0.012], // barbilla cuadrada
+  '2:2': [0, 0, 0.01], // ángulo de la mandíbula
+  '4:2': [0.004, 0, 0.016],
+  '5:1': [-0.016, 0, 0], // ojos algo más hundidos
+  '6:0': [0.012, 0, 0],
+  '6:1': [0.02, 0, 0], // arco de las cejas
 }
 
 /** Punto de la piel: la cabeza con los rasgos ya moldeados. */
@@ -536,7 +526,8 @@ function armPieces(look: Look, side: number): Limb {
   const formal = look.tie !== undefined
   const sleeve = look.top
   const upper: Section[] = [
-    { y: 0.05, rx: 0.045, rz: 0.05 }, // hombro inclinado
+    { y: 0.075, rx: 0.02, rz: 0.026 }, // hombro redondeado
+    { y: 0.05, rx: 0.05, rz: 0.056 },
     { y: 0.0, rx: 0.07, rz: 0.07 }, // deltoides
     { y: -0.1, rx: 0.062, rz: 0.062 }, // bíceps
     { y: -0.2, rx: 0.054, rz: 0.054 },
@@ -606,9 +597,24 @@ function facePieces(look: Look): Piece[] {
   const irisColor = new THREE.Color(look.hair).getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? 0x4a7ab0 : 0x4b3322
   const lid = skin.clone().lerp(new THREE.Color(0x24160f), 0.7).getHex()
   const lip = skin.clone().lerp(new THREE.Color(0xb5524e), 0.45).getHex()
-  // Labios a ambos lados de la boca (la boca oscura se abre al asustarse).
-  pieces.push({ geo: disc([0.162, 1.425, 0], [0.034, 0.007], 0.012, 0, 8), color: lip })
-  pieces.push({ geo: disc([0.161, 1.396, 0], [0.028, 0.009], 0.012, 0, 8), color: lip })
+  // Nariz: puente, dorso, punta con aletas y base; sombreada suave como el resto de la piel.
+  const wide = male ? 1.1 : 0.92
+  pieces.push({
+    geo: loft(
+      [
+        { y: 1.505, rx: 0.016, rz: 0.012, cx: 0.142 },
+        { y: 1.48, rx: 0.026, rz: 0.015 * wide, cx: 0.15 },
+        { y: 1.455, rx: 0.034, rz: 0.019 * wide, cx: 0.158 },
+        { y: 1.435, rx: 0.036, rz: 0.03 * wide, cx: 0.156 }, // punta y aletas
+        { y: 1.42, rx: 0.02, rz: 0.026 * wide, cx: 0.15 },
+      ],
+      { n: 8 },
+    ),
+    color: look.skin,
+  })
+  // Labios: el superior más fino y recto, el inferior más lleno; la boca oscura queda entre ambos y se abre al asustarse.
+  pieces.push({ geo: loft([{ y: 1.4215, rx: 0.014, rz: 0.036 * (male ? 1 : 0.92), cx: 0.141 }, { y: 1.4315, rx: 0.01, rz: 0.03 * (male ? 1 : 0.92), cx: 0.14 }], { n: 8 }), color: lip })
+  pieces.push({ geo: loft([{ y: 1.388, rx: 0.012, rz: 0.028, cx: 0.141 }, { y: 1.4, rx: 0.017, rz: 0.034, cx: 0.142 }, { y: 1.41, rx: 0.013, rz: 0.031, cx: 0.142 }], { n: 8 }), color: lip })
   for (const side of [1, -1]) {
     const k = side > 0 ? 1 : HEAD_N - 1
     // Ojo: esclerótica, iris con color, pupila, brillo y párpado marcado.
