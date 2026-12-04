@@ -10,7 +10,7 @@ import { loadClears, markCleared } from './clears.ts'
 import { PREORDER_URL, SUPPORT_URL } from './preorder.ts'
 import { PRESALE_LIMIT } from './presale.ts'
 import { LITE, TOUCH, TV } from './device.ts'
-import { buildFigure, baseScale, idleFigure, loadModelFigure, reactFigure, setMask, swingLimbs, updateModels } from './figure.ts'
+import { buildFigure, baseScale, idleFigure, loadModelFigure, loadPersonFigure, reactFigure, setMask, swingLimbs, updateModels } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { EMAIL_LEVELS, FREE_LEVELS, SPEED_BONUS_PERCENT } from './config.ts'
 import { COUNTS, DEMO_COUNTS, LEVELS, UNLOCKED_COUNTS } from './levels.ts'
@@ -134,13 +134,13 @@ renderer.shadowMap.autoUpdate = false // las sombras se redibujan una de cada do
 
 // El protagonista es el modelo 3D de la figura física (más liviano en la tele); si no carga, se arma con piezas.
 const heroModel = await loadModelFigure(LITE ? '/models/nine-tv.glb' : '/models/nine-desktop.glb', 1.5)
-// PRUEBA: ?kenney=male-a pone ese modelo de Kenney (Mini Characters, CC0) a todos los personajes que no son el protagonista.
-const kenneyId = new URLSearchParams(location.search).get('kenney')
+// ?modelos=nuevos pone a todos los personajes (menos el protagonista) los modelos de Quaternius; sin el parámetro, las figuras de siempre.
+const newModels = new URLSearchParams(location.search).get('modelos') === 'nuevos'
 const figures = new Map(
   await Promise.all(
     CHARACTERS.map(async (c) => {
       if (c.hero && heroModel) return [c.id, heroModel] as const
-      const model = kenneyId && /^[a-z-]+$/.test(kenneyId) ? await loadModelFigure(`/models/kenney/character-${kenneyId}.glb`, 1.3) : undefined
+      const model = newModels ? await loadPersonFigure(c.look, 1.5) : undefined
       return [c.id, model ?? buildFigure(c.look)] as const
     }),
   ),

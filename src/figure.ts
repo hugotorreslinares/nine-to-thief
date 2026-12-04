@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { bakeChildren } from './bake.ts'
 import type { Look } from './data.ts'
 import { LITE } from './device.ts'
@@ -52,7 +53,7 @@ interface ModelRig {
   readonly legs: readonly THREE.Object3D[]
   /** Brazos del modelo (pivote en el hombro); vacío si no los trae separados. */
   readonly arms: readonly THREE.Object3D[]
-  /** Animaciones del esqueleto (modelos de Kenney): quieto y caminando, mezcladas según la velocidad. */
+  /** Animaciones del esqueleto: quieto y caminando, mezcladas según la velocidad. */
   readonly clips?: { readonly idle: THREE.AnimationAction; readonly walk: THREE.AnimationAction }
 }
 const MIXERS = new Set<THREE.AnimationMixer>()
@@ -100,6 +101,124 @@ export async function loadModelFigure(url: string, height: number): Promise<THRE
     return g
   } catch (err) {
     console.warn(`No se pudo cargar el modelo ${url}`, err)
+    return undefined
+  }
+}
+
+const GLTFS = new Map<string, Promise<GLTF>>()
+const loadOnce = (file: string): Promise<GLTF> => {
+  const cached = GLTFS.get(file)
+  if (cached) return cached
+  const loading = new GLTFLoader().loadAsync(`/models/quaternius/${file}.glb`)
+  GLTFS.set(file, loading)
+  return loading
+}
+
+const HAIR_FILES: Record<Look['hairStyle'], { readonly male?: string; readonly female?: string }> = {
+  short: { male: 'Hair_Buzzed', female: 'Hair_BuzzedFemale' },
+  balding: { male: 'Hair_Buzzed', female: 'Hair_BuzzedFemale' },
+  bald: {},
+  long: { male: 'Hair_Long', female: 'Hair_Long' },
+  bun: { male: 'Hair_Buns', female: 'Hair_Buns' },
+  curly: { male: 'Hair_Buns', female: 'Hair_Buns' },
+}
+
+/**
+ * El modelo base viene en ropa interior: pinta camisa y pantalón (o falda) del look sobre el cuerpo según la altura
+ * de cada punto en la pose de reposo (T): tronco y mangas cortas arriba, piernas abajo.
+ */
+function dress(body: THREE.SkinnedMesh, look: Look): void {
+  const mat = body.material
+  if (!(mat instanceof THREE.MeshStandardMaterial)) return
+  body.geometry.computeBoundingBox()
+  const box = body.geometry.boundingBox
+  if (!box) return
+  const dressed = mat.clone()
+  const top = new THREE.Color(look.top)
+  const bottom = new THREE.Color(look.bottom)
+  const tie = look.tie === undefined ? undefined : new THREE.Color(look.tie)
+  const cut = look.skirt ? 0.4 : 0.06 // dónde acaba la prenda de abajo, de 0 (pies) a 1 (cabeza)
+  dressed.onBeforeCompile = (shader) => {
+    shader.uniforms.uBox = { value: new THREE.Vector4(box.min.y, box.max.y - box.min.y, box.max.x - box.min.x, 0) }
+    shader.uniforms.uTop = { value: top }
+    shader.uniforms.uBottom = { value: bottom }
+    shader.uniforms.uTie = { value: tie ?? top }
+    shader.uniforms.uHasTie = { value: tie ? 1 : 0 }
+    shader.uniforms.uCut = { value: cut }
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform vec4 uBox;\nuniform vec3 uTop;\nuniform vec3 uBottom;\nuniform vec3 uTie;\nuniform float uHasTie;\nuniform float uCut;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float h = (vRest.y - uBox.x) / uBox.y;
+        float shade = 0.55 + 0.45 * dot(diffuseColor.rgb, vec3(0.333));
+        float shirt = smoothstep(0.50, 0.52, h) * (1.0 - smoothstep(0.80, 0.83, h)) * (1.0 - smoothstep(0.13, 0.15, abs(vRest.x) / uBox.y));
+        float pants = (1.0 - smoothstep(0.50, 0.52, h)) * smoothstep(uCut - 0.01, uCut, h);
+        float stripe = uHasTie * step(abs(vRest.x) / uBox.y, 0.012) * step(0.60, h) * (1.0 - step(0.76, h)) * shirt;
+        diffuseColor.rgb = mix(diffuseColor.rgb, uTop * shade, shirt);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uBottom * shade, pants);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uTie * shade, stripe);`,
+      )
+  }
+  body.material = dressed
+}
+
+/**
+ * Persona con los modelos de Quaternius (Universal Base Characters + Universal Animation Library, CC0):
+ * cuerpo según el sexo del look, pelo y barba atados al mismo esqueleto, y animaciones de quieto y caminar.
+ * Devuelve undefined si algo no carga: el juego usa entonces la figura de piezas.
+ */
+export async function loadPersonFigure(look: Look, height: number): Promise<THREE.Group | undefined> {
+  try {
+    const sex = look.skirt ? 'female' : 'male'
+    const hairFile = HAIR_FILES[look.hairStyle][sex]
+    const files = [sex, `Eyebrows_${sex === 'female' ? 'Female' : 'Regular'}`, ...(hairFile ? [hairFile] : []), ...(look.beard ? ['Hair_Beard'] : [])]
+    const [body, anims, ...extras] = await Promise.all([loadOnce(sex), loadOnce('anims'), ...files.slice(1).map(loadOnce)])
+    const root = cloneSkinned(body.scene)
+    const bodyMesh = root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined
+    if (!bodyMesh?.parent) throw new Error('El cuerpo no trae malla con esqueleto')
+    // Pelo, cejas y barba son mallas propias con el mismo esqueleto: se atan al del cuerpo para moverse con él.
+    extras.forEach((gltf, i) => {
+      const name = files.slice(1)[i] ?? ''
+      const isHair = name.startsWith('Hair_') && name !== 'Hair_Beard'
+      for (const part of cloneSkinned(gltf.scene).children.flatMap((c) => c.getObjectsByProperty('isSkinnedMesh', true)) as THREE.SkinnedMesh[]) {
+        part.bind(bodyMesh.skeleton, part.bindMatrix)
+        if (isHair && part.material instanceof THREE.MeshStandardMaterial) {
+          const tinted = part.material.clone()
+          tinted.color.set(look.hair)
+          part.material = tinted
+        }
+        bodyMesh.parent?.add(part)
+      }
+    })
+    const skinned = root.getObjectsByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh[]
+    const torso = skinned.reduce((a, b) => ((b.geometry.getAttribute('position')?.count ?? 0) > (a.geometry.getAttribute('position')?.count ?? 0) ? b : a))
+    dress(torso, look)
+    root.traverse((o) => {
+      if (!(o instanceof THREE.SkinnedMesh)) return
+      o.castShadow = true
+      o.frustumCulled = false
+      if (LITE && o.material instanceof THREE.MeshStandardMaterial) o.material = new THREE.MeshLambertMaterial({ map: o.material.map, transparent: o.material.transparent, alphaTest: o.material.alphaTest })
+    })
+    const size = new THREE.Box3().setFromObject(root, true).getSize(new THREE.Vector3())
+    root.scale.setScalar((height * (look.scale ?? 1)) / size.y)
+    const idle = THREE.AnimationClip.findByName(anims.animations, 'Idle_Loop')
+    const walk = THREE.AnimationClip.findByName(anims.animations, 'Walk_Loop')
+    if (!idle || !walk) throw new Error('Faltan las animaciones Idle_Loop o Walk_Loop')
+    const mixer = new THREE.AnimationMixer(root)
+    MIXERS.add(mixer)
+    const g = new THREE.Group()
+    const lean = new THREE.Group()
+    const facing = new THREE.Group()
+    facing.rotation.y = Math.PI / 2
+    facing.add(root)
+    lean.add(facing)
+    g.add(lean)
+    MODELS.set(g, { lean, legs: [], arms: [], clips: { idle: mixer.clipAction(idle).play(), walk: mixer.clipAction(walk).play() } })
+    return g
+  } catch (err) {
+    console.warn('No se pudo cargar la persona con modelos de Quaternius', err)
     return undefined
   }
 }
