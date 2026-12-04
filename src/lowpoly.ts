@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Look } from './data.ts'
-import { LITE } from './device.ts'
+import { LITE, PIXEL } from './device.ts'
 
 /**
  * Geometría a medida para las figuras, al estilo de los juegos de PS1: pocas caras planas y angulosas, pero con
@@ -14,7 +14,7 @@ export interface Piece {
   readonly color: number
 }
 
-const SIDES = LITE ? 6 : 8
+const SIDES = LITE ? 6 : PIXEL ? 12 : 8
 const HEAD_N = 12
 
 // ---------- Utilidades de malla ----------

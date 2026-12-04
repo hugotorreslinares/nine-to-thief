@@ -269,7 +269,7 @@ for (const f of FURNITURE) {
 // Utilería: monitores y detalles de escritorio, alfombras, ventanas, pared... (src/props.ts)
 addOffice(solidParts, floorParts, scene)
 
-const carpet = { map: carpetTexture(), metersPerTile: 1 }
+const carpet = PIXEL ? undefined : { map: carpetTexture(), metersPerTile: 1 } // en pixel art los suelos van lisos
 for (const [parts, casts, texture] of [[floorParts, false, carpet], [solidParts, true, undefined]] as const) {
   const world = mergeColored(parts as THREE.Mesh<THREE.BufferGeometry, Surface>[], 0.8, texture)
   if (!world) continue
