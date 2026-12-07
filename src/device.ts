@@ -15,3 +15,6 @@ export const PIXEL = new URLSearchParams(location.search).get('estilo') === 'pix
 
 /** ?vista=fps: primera persona. La cámara va en los ojos del jugador y mira con el ratón (prototipo, un solo jugador). */
 export const FPS = new URLSearchParams(location.search).get('vista') === 'fps'
+
+/** ?vista=tps: tercera persona sobre el hombro, al estilo Resident Evil 4. Mismos controles que ?vista=fps, pero con el personaje a la vista. */
+export const TPS = new URLSearchParams(location.search).get('vista') === 'tps'

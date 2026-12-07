@@ -9,7 +9,10 @@ import { bakeChildren, mergeColored } from './bake.ts'
 import { loadClears, markCleared } from './clears.ts'
 import { SUPPORT_URL } from './preorder.ts'
 import { PixelPass } from './pixel.ts'
-import { FPS, PIXEL, HORROR, LITE, TOUCH, TV } from './device.ts'
+import { FPS, TPS, PIXEL, HORROR, LITE, TOUCH, TV } from './device.ts'
+
+/** Vistas con cámara en perspectiva controlada por el jugador: primera persona o sobre el hombro. */
+const VIEW3D = FPS || TPS
 import { buildFigure, baseScale, idleFigure, loadPersonFigure, reactFigure, setMask, swingLimbs, updateModels } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { SPEED_BONUS_PERCENT } from './config.ts'
@@ -86,7 +89,7 @@ function legendHtml(): string {
       item(key(t('ATRÁS')), t('MENÚ')),
     ].join('')
   }
-  if (FPS) {
+  if (VIEW3D) {
     return [
       item(`${key('W')}${key('A')}${key('S')}${key('D')} / ${key('↑')}${key('↓')}`, t('MOVER')),
       item(`${key('←')}${key('→')}`, t('GIRAR')),
@@ -119,7 +122,7 @@ declare global {
 }
 /** Más rayos = el cono recorta mejor las esquinas de las paredes (con pocos, el triángulo entre dos rayos las atraviesa). */
 const RAYS = LITE ? 48 : 96
-const WALL_H = FPS ? 3 : 1.2 // en primera persona las paredes llegan por encima de la vista
+const WALL_H = VIEW3D ? 3 : 1.2 // en primera y tercera persona las paredes llegan por encima de la vista
 const CONE = { idle: 0xffe066, inside: 0xff9f1a, alert: 0xff2d2d } as const
 
 /** Muebles que el jugador puede empujar como las sillas: plantas y el dispensador de agua. */
@@ -188,7 +191,7 @@ scene.add(sun, sun.target)
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
 const fpsCamera = new THREE.PerspectiveCamera(75, 1, 0.05, 200)
 fpsCamera.rotation.order = 'YXZ'
-const camera: THREE.Camera = FPS ? fpsCamera : ortho
+const camera: THREE.Camera = VIEW3D ? fpsCamera : ortho
 
 /** Zoom de la cámara compartida: 1 con un jugador; con dos se aleja lo justo para que quepan. */
 let zoom = 1
@@ -202,7 +205,7 @@ function baseView(): number {
 
 function applyView(): void {
   const aspect = innerWidth / innerHeight
-  if (FPS) {
+  if (VIEW3D) {
     fpsCamera.aspect = aspect
     fpsCamera.updateProjectionMatrix()
     return
@@ -246,7 +249,7 @@ function setViewTurns(turns: number): void {
 }
 
 function lookAt(x: number, z: number): void {
-  if (FPS) {
+  if (VIEW3D) {
     // Fuera de partida (menú) se ve el mapa desde arriba.
     fpsCamera.position.set(x, 26, z + 20)
     fpsCamera.lookAt(x, 0, z)
@@ -265,7 +268,14 @@ let yaw = 0
 let pitch = 0
 let lookHeld = false
 let lastLookAt = 0
-const MAX_PITCH = 0.9
+/** Mirar arriba: en tercera persona la cámara baja con la vista, así que se limita para que no entre en el suelo. */
+const MAX_PITCH = TPS ? 0.35 : 0.9
+const MIN_PITCH = -0.9
+/** Tercera persona sobre el hombro: distancia detrás del personaje, desvío a su derecha y altura de su cabeza. */
+const TPS_DISTANCE = 3.2
+const TPS_SHOULDER = 0.7
+const TPS_HEAD = 1.55
+const TPS_WALL_GAP = 0.3
 const RECENTER_AFTER_MS = 800
 const RECENTER_RATE = 4
 const EYE_HEIGHT = 1.5
@@ -275,23 +285,34 @@ const TOUCH_LOOK = 0.006
 /** Giro con las flechas ← →, en radianes por segundo. */
 const KEY_TURN = 2.2
 /** En primera persona las flechas ← → giran; A y D se desplazan de lado. */
-const RIGHT_KEYS = FPS ? ['KeyD'] : ['KeyD', 'ArrowRight']
-const LEFT_KEYS = FPS ? ['KeyA'] : ['KeyA', 'ArrowLeft']
+const RIGHT_KEYS = VIEW3D ? ['KeyD'] : ['KeyD', 'ArrowRight']
+const LEFT_KEYS = VIEW3D ? ['KeyA'] : ['KeyA', 'ArrowLeft']
 
 function lookBy(dYaw: number, dPitch: number): void {
   yaw += dYaw
-  pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch + dPitch))
+  pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, pitch + dPitch))
   lastLookAt = performance.now()
 }
 
 function eyes(x: number, z: number, dt: number): void {
   if (!lookHeld && performance.now() - lastLookAt > RECENTER_AFTER_MS) pitch *= Math.max(0, 1 - dt * RECENTER_RATE)
-  fpsCamera.position.set(x, EYE_HEIGHT, z)
+  if (TPS) {
+    // La cámara se coloca detrás y a la derecha de la cabeza, y se acerca si una pared se interpone.
+    const back = Math.cos(pitch) * TPS_DISTANCE
+    const ox = Math.sin(yaw) * back + Math.cos(yaw) * TPS_SHOULDER
+    const oz = Math.cos(yaw) * back - Math.sin(yaw) * TPS_SHOULDER
+    const len = Math.hypot(ox, oz)
+    const free = rayDistance(x, z, ox / len, oz / len, len + TPS_WALL_GAP, WALLS) - TPS_WALL_GAP
+    const k = Math.max(0.15, Math.min(1, free / len))
+    fpsCamera.position.set(x + ox * k, Math.max(0.3, TPS_HEAD - Math.sin(pitch) * TPS_DISTANCE * k), z + oz * k)
+  } else {
+    fpsCamera.position.set(x, EYE_HEIGHT, z)
+  }
   fpsCamera.rotation.set(pitch, yaw, 0)
   dom.radar.style.rotate = `${(yaw * 180) / Math.PI}deg` // el radar gira para que "arriba" sea hacia donde se mira
 }
 
-if (FPS) {
+if (VIEW3D) {
   // Un clic con la partida en marcha captura el ratón; Esc lo libera (y abre el menú).
   // Si el navegador no deja capturarlo, se mira arrastrando con el botón pulsado.
   document.addEventListener('click', () => {
@@ -1664,7 +1685,7 @@ function startLevel(): void {
   for (const p of players) {
     const s = resolveCircle(SPAWN.x + 0.9 * p.slot, SPAWN.z, PLAYER_R, SOLID)
     Object.assign(p, { x: s.x, z: s.z, dir: -Math.PI / 2, grab: 0, cooldown: 0, cloakT: 0, dashT: 0, dashK: 1 })
-    if (FPS && p === player) yaw = Math.atan2(s.x - MAP.w / 2, s.z - MAP.d / 2) // empieza mirando hacia el centro de la oficina
+    if (VIEW3D && p === player) yaw = Math.atan2(s.x - MAP.w / 2, s.z - MAP.d / 2) // empieza mirando hacia el centro de la oficina
     p.ring.visible = crew.includes(p)
     p.sweat.visible = false
     padSeen[p.slot] = false
@@ -2457,12 +2478,12 @@ function update(dt: number): void {
     plans.push({ p, target, grabbing })
 
     // Pantalla: derecha = (1, -1), arriba = (-1, -1) sobre XZ.
-    if (FPS && own) lookBy(-(held('ArrowRight') - held('ArrowLeft')) * KEY_TURN * dt, 0)
+    if (VIEW3D && own) lookBy(-(held('ArrowRight') - held('ArrowLeft')) * KEY_TURN * dt, 0)
     const ix = (own ? held(...RIGHT_KEYS) - held(...LEFT_KEYS) + stick.x : 0) + (pad?.x ?? 0)
     const iy = (own ? held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stick.y : 0) + (pad?.y ?? 0)
     // La palanca va hacia donde se ve en pantalla: se gira igual que la cámara.
     // En primera persona, adelante es hacia donde mira el jugador y la palanca se mueve en su propia derecha.
-    const { x: mx, z: mz } = FPS && own
+    const { x: mx, z: mz } = VIEW3D && own
       ? { x: ix * Math.cos(yaw) - iy * Math.sin(yaw), z: -ix * Math.sin(yaw) - iy * Math.cos(yaw) }
       : rotateView(ix - iy, -ix - iy)
     const moving = !grabbing && (mx !== 0 || mz !== 0)
@@ -2683,7 +2704,7 @@ function drawHud(): void {
     radar.arc(p.x * k, p.z * k, r, 0, Math.PI * 2)
     radar.fill()
   }
-  if (FPS) {
+  if (VIEW3D) {
     for (const n of npcs) {
       radar.fillStyle = RADAR_CONE[threats.get(n) ?? 'idle']
       radar.beginPath()
@@ -2769,10 +2790,10 @@ function frame(now: number): void {
     }
     if (phase === 'playing') showPause(absent)
     drawHud()
-    if (FPS) drawThreats()
+    if (VIEW3D) drawThreats()
     // Cámara en el punto medio de quienes juegan; con dos se aleja lo justo para que quepan.
     const [a, b] = crew
-    if (FPS) {
+    if (VIEW3D) {
       eyes(player.x, player.z, dt)
     } else if (a && b) {
       lookAt((a.x + b.x) / 2, (a.z + b.z) / 2)
@@ -2786,7 +2807,7 @@ function frame(now: number): void {
   } else if (phase === 'menu') {
     lookAt(MAP.w / 2, MAP.d / 2)
   }
-  if (FPS && phase !== 'playing' && document.pointerLockElement) document.exitPointerLock()
+  if (VIEW3D && phase !== 'playing' && document.pointerLockElement) document.exitPointerLock()
   if (Math.abs(wantZoom - zoom) > 0.002) {
     zoom += (wantZoom - zoom) * Math.min(1, dt * 3)
     applyView()
