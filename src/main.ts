@@ -86,6 +86,17 @@ function legendHtml(): string {
       item(key(t('ATRÁS')), t('MENÚ')),
     ].join('')
   }
+  if (FPS) {
+    return [
+      item(`${key('W')}${key('A')}${key('S')}${key('D')} / ${key('↑')}${key('↓')}`, t('MOVER')),
+      item(`${key('←')}${key('→')}`, t('GIRAR')),
+      item(key(t('arrastrar')), t('MIRAR')),
+      item(key('E'), t('ROBAR (mantén)')),
+      item(key('Q'), t('HABILIDAD')),
+      item(key('F'), t('LANZAR')),
+      item(key('Esc'), t('MENÚ')),
+    ].join('')
+  }
   return [
     item(`${key('W')}${key('A')}${key('S')}${key('D')} / ${key('←')}${key('↑')}${key('↓')}${key('→')}`, t('MOVER')),
     item(key('E'), t('ROBAR (mantén)')),
@@ -246,15 +257,24 @@ function lookAt(x: number, z: number): void {
   camera.lookAt(x, 0, z)
 }
 
-/** Primera persona: hacia dónde mira el jugador. yaw 0 mira hacia -z; el pitch sube o baja la vista. */
+/**
+ * Primera persona: hacia dónde mira el jugador (yaw 0 mira hacia -z). No hay mirada vertical: robar se hace por cercanía,
+ * y con un trackpad apuntar arriba y abajo solo estorba.
+ */
 let yaw = 0
-let pitch = 0
 const EYE_HEIGHT = 1.5
-const LOOK_SPEED = 0.0025
+const LOOK_SPEED = 0.004
+/** Giro con el dedo en el celular, en radianes por píxel. */
+const TOUCH_LOOK = 0.006
+/** Giro con las flechas ← →, en radianes por segundo. */
+const KEY_TURN = 2.2
+/** En primera persona las flechas ← → giran; A y D se desplazan de lado. */
+const RIGHT_KEYS = FPS ? ['KeyD'] : ['KeyD', 'ArrowRight']
+const LEFT_KEYS = FPS ? ['KeyA'] : ['KeyA', 'ArrowLeft']
 
 function eyes(x: number, z: number): void {
   fpsCamera.position.set(x, EYE_HEIGHT, z)
-  fpsCamera.rotation.set(pitch, yaw, 0)
+  fpsCamera.rotation.set(0, yaw, 0)
   dom.radar.style.rotate = `${(yaw * 180) / Math.PI}deg` // el radar gira para que "arriba" sea hacia donde se mira
 }
 
@@ -268,8 +288,26 @@ if (FPS) {
   document.addEventListener('mousemove', (e) => {
     if (document.pointerLockElement !== canvas && e.buttons !== 1) return
     yaw -= e.movementX * LOOK_SPEED
-    pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * LOOK_SPEED))
   })
+  // Celular: un dedo arrastrando fuera de la palanca y los botones gira la vista.
+  let lookId: number | undefined
+  let lookX = 0
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || phase !== 'playing' || lookId !== undefined) return
+    if (e.target instanceof Element && e.target.closest('button, #stick')) return
+    lookId = e.pointerId
+    lookX = e.clientX
+  })
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookId) return
+    yaw -= (e.clientX - lookX) * TOUCH_LOOK
+    lookX = e.clientX
+  })
+  for (const type of ['pointerup', 'pointercancel'] as const) {
+    document.addEventListener(type, (e) => {
+      if (e.pointerId === lookId) lookId = undefined
+    })
+  }
 }
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -1603,6 +1641,7 @@ function startLevel(): void {
   for (const p of players) {
     const s = resolveCircle(SPAWN.x + 0.9 * p.slot, SPAWN.z, PLAYER_R, SOLID)
     Object.assign(p, { x: s.x, z: s.z, dir: -Math.PI / 2, grab: 0, cooldown: 0, cloakT: 0, dashT: 0, dashK: 1 })
+    if (FPS && p === player) yaw = Math.atan2(s.x - MAP.w / 2, s.z - MAP.d / 2) // empieza mirando hacia el centro de la oficina
     p.ring.visible = crew.includes(p)
     p.sweat.visible = false
     padSeen[p.slot] = false
@@ -2391,7 +2430,8 @@ function update(dt: number): void {
     plans.push({ p, target, grabbing })
 
     // Pantalla: derecha = (1, -1), arriba = (-1, -1) sobre XZ.
-    const ix = (own ? held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + stick.x : 0) + (pad?.x ?? 0)
+    if (FPS && own) yaw -= (held('ArrowRight') - held('ArrowLeft')) * KEY_TURN * dt
+    const ix = (own ? held(...RIGHT_KEYS) - held(...LEFT_KEYS) + stick.x : 0) + (pad?.x ?? 0)
     const iy = (own ? held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stick.y : 0) + (pad?.y ?? 0)
     // La palanca va hacia donde se ve en pantalla: se gira igual que la cámara.
     // En primera persona, adelante es hacia donde mira el jugador y la palanca se mueve en su propia derecha.
