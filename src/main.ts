@@ -258,10 +258,16 @@ function lookAt(x: number, z: number): void {
 }
 
 /**
- * Primera persona: hacia dónde mira el jugador (yaw 0 mira hacia -z). No hay mirada vertical: robar se hace por cercanía,
- * y con un trackpad apuntar arriba y abajo solo estorba.
+ * Primera persona: hacia dónde mira el jugador (yaw 0 mira hacia -z; pitch positivo mira arriba). Al soltar el ratón o
+ * el dedo la vista vuelve sola al horizonte, así el trackpad no la deja torcida.
  */
 let yaw = 0
+let pitch = 0
+let lookHeld = false
+let lastLookAt = 0
+const MAX_PITCH = 0.9
+const RECENTER_AFTER_MS = 800
+const RECENTER_RATE = 4
 const EYE_HEIGHT = 1.5
 const LOOK_SPEED = 0.004
 /** Giro con el dedo en el celular, en radianes por píxel. */
@@ -272,9 +278,16 @@ const KEY_TURN = 2.2
 const RIGHT_KEYS = FPS ? ['KeyD'] : ['KeyD', 'ArrowRight']
 const LEFT_KEYS = FPS ? ['KeyA'] : ['KeyA', 'ArrowLeft']
 
-function eyes(x: number, z: number): void {
+function lookBy(dYaw: number, dPitch: number): void {
+  yaw += dYaw
+  pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch + dPitch))
+  lastLookAt = performance.now()
+}
+
+function eyes(x: number, z: number, dt: number): void {
+  if (!lookHeld && performance.now() - lastLookAt > RECENTER_AFTER_MS) pitch *= Math.max(0, 1 - dt * RECENTER_RATE)
   fpsCamera.position.set(x, EYE_HEIGHT, z)
-  fpsCamera.rotation.set(0, yaw, 0)
+  fpsCamera.rotation.set(pitch, yaw, 0)
   dom.radar.style.rotate = `${(yaw * 180) / Math.PI}deg` // el radar gira para que "arriba" sea hacia donde se mira
 }
 
@@ -287,25 +300,31 @@ if (FPS) {
   })
   document.addEventListener('mousemove', (e) => {
     if (document.pointerLockElement !== canvas && e.buttons !== 1) return
-    yaw -= e.movementX * LOOK_SPEED
+    lookBy(-e.movementX * LOOK_SPEED, -e.movementY * LOOK_SPEED)
   })
   // Celular: un dedo arrastrando fuera de la palanca y los botones gira la vista.
   let lookId: number | undefined
   let lookX = 0
+  let lookY = 0
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch' || phase !== 'playing' || lookId !== undefined) return
     if (e.target instanceof Element && e.target.closest('button, #stick')) return
     lookId = e.pointerId
     lookX = e.clientX
+    lookY = e.clientY
+    lookHeld = true
   })
   document.addEventListener('pointermove', (e) => {
     if (e.pointerId !== lookId) return
-    yaw -= (e.clientX - lookX) * TOUCH_LOOK
+    lookBy(-(e.clientX - lookX) * TOUCH_LOOK, (lookY - e.clientY) * TOUCH_LOOK)
     lookX = e.clientX
+    lookY = e.clientY
   })
   for (const type of ['pointerup', 'pointercancel'] as const) {
     document.addEventListener(type, (e) => {
-      if (e.pointerId === lookId) lookId = undefined
+      if (e.pointerId !== lookId) return
+      lookId = undefined
+      lookHeld = false
     })
   }
 }
@@ -904,6 +923,8 @@ const ui = el<HTMLDivElement>('#ui')
 ui.innerHTML = `
   <div id="hud" class="hidden">
     <div id="hintArrow" class="ink pointer-events-none absolute z-10 hidden text-4xl text-yellow-300">▲</div>
+    <div id="vignette" class="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-200"></div>
+    <div id="threats" class="pointer-events-none absolute inset-0 z-10"></div>
     <div class="ink absolute top-3 left-3 text-base md:top-4 md:left-4 md:text-2xl">
       <div id="mission" class="text-yellow-300"></div>
       <div id="count" class="text-2xl md:text-4xl"></div>
@@ -1072,6 +1093,8 @@ const dom = {
   clears: el<HTMLParagraphElement>('#clears'),
   throwBtn: el<HTMLButtonElement>('#throwBtn'),
   hintArrow: el<HTMLDivElement>('#hintArrow'),
+  vignette: el<HTMLDivElement>('#vignette'),
+  threats: el<HTMLDivElement>('#threats'),
   muteBtn: el<HTMLButtonElement>('#muteBtn'),
   notice: el<HTMLDivElement>('#notice'),
   signup: el<HTMLDialogElement>('#signup'),
@@ -1649,6 +1672,7 @@ function startLevel(): void {
   pauseT = 0
   inMeeting = []
   seeing.clear()
+  threats.clear()
   decoys = 0
   decoyT = 0
   decoyMesh.visible = false
@@ -2360,6 +2384,9 @@ let meetingEnd = 0
 let inMeeting: Npc[] = []
 /** Vigilantes que ya ven a alguien: el aviso suena al empezar a verlo, no en cada cuadro. */
 const seeing = new Set<Npc>()
+/** Cómo amenaza cada vigilante al jugador: cerca de su alcance, viéndolo, o viéndolo robar. Lo usan las flechas, la viñeta y el radar de la primera persona. */
+type Threat = 'near' | 'sees' | 'grab'
+const threats = new Map<Npc, Threat>()
 
 function endMeeting(): void {
   for (const n of inMeeting) {
@@ -2430,7 +2457,7 @@ function update(dt: number): void {
     plans.push({ p, target, grabbing })
 
     // Pantalla: derecha = (1, -1), arriba = (-1, -1) sobre XZ.
-    if (FPS && own) yaw -= (held('ArrowRight') - held('ArrowLeft')) * KEY_TURN * dt
+    if (FPS && own) lookBy(-(held('ArrowRight') - held('ArrowLeft')) * KEY_TURN * dt, 0)
     const ix = (own ? held(...RIGHT_KEYS) - held(...LEFT_KEYS) + stick.x : 0) + (pad?.x ?? 0)
     const iy = (own ? held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stick.y : 0) + (pad?.y ?? 0)
     // La palanca va hacia donde se ve en pantalla: se gira igual que la cámara.
@@ -2528,6 +2555,9 @@ function update(dt: number): void {
     reactFigure(n.fig, n.alert, clock)
     updateCone(n, range)
     n.seenT = grabber ? n.seenT + dt : 0
+    const threat: Threat | undefined = grabber ? 'grab' : sawAny ? 'sees' : Math.hypot(n.x - player.x, n.z - player.z) < range * 1.3 ? 'near' : undefined
+    if (threat) threats.set(n, threat)
+    else threats.delete(n)
     n.cone.material.color.set(sawAny ? (grabber ? CONE.alert : CONE.inside) : CONE.idle)
     if (grabber && n.seenT > (grabber.char.grace ?? 0)) caughtBy ??= { npc: n, by: grabber }
   }
@@ -2588,6 +2618,50 @@ function drawHint(): void {
   dom.hintArrow.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(x, y)}rad)`
 }
 
+const RADAR_CONE = { idle: 'rgba(255,224,102,0.22)', near: 'rgba(255,224,102,0.3)', sees: 'rgba(255,159,26,0.5)', grab: 'rgba(255,45,45,0.6)' } as const
+const THREAT_ARROW: Record<Threat, string> = { near: 'text-yellow-300 opacity-70', sees: 'text-orange-400', grab: 'text-red-500 animate-pulse' }
+const VIGNETTE = {
+  none: 'opacity-0',
+  sees: 'opacity-100 shadow-[inset_0_0_120px_20px_rgba(255,159,26,0.45)]',
+  grab: 'opacity-100 animate-pulse shadow-[inset_0_0_140px_40px_rgba(255,45,45,0.75)]',
+} as const
+const VIGNETTE_BASE = 'pointer-events-none absolute inset-0 z-10 transition-opacity duration-200'
+const threatArrows: HTMLDivElement[] = []
+let vignetteLevel: keyof typeof VIGNETTE = 'none'
+
+/** Primera persona: una flecha en el borde de la pantalla por cada vigilante que amenaza, también los que están a la espalda, y viñeta de color si alguien te ve. */
+function drawThreats(): void {
+  const cos = Math.cos(yaw)
+  const sin = Math.sin(yaw)
+  let shown = 0
+  let worst: keyof typeof VIGNETTE = 'none'
+  for (const [n, level] of threats) {
+    const dx = n.x - player.x
+    const dz = n.z - player.z
+    // Ángulo del vigilante respecto a hacia dónde mira el jugador: 0 delante, positivo a la derecha.
+    const angle = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos)
+    let arrow = threatArrows[shown]
+    if (!arrow) {
+      arrow = document.createElement('div')
+      arrow.textContent = '▲'
+      dom.threats.append(arrow)
+      threatArrows[shown] = arrow
+    }
+    arrow.className = `ink absolute text-4xl ${THREAT_ARROW[level]}`
+    arrow.style.left = `${50 + Math.sin(angle) * 38}%`
+    arrow.style.top = `${50 - Math.cos(angle) * 34}%`
+    arrow.style.transform = `translate(-50%, -50%) rotate(${angle}rad)`
+    shown++
+    if (level === 'grab') worst = 'grab'
+    else if (level === 'sees' && worst === 'none') worst = 'sees'
+  }
+  for (let i = shown; i < threatArrows.length; i++) threatArrows[i]?.classList.add('hidden')
+  if (worst !== vignetteLevel) {
+    vignetteLevel = worst
+    dom.vignette.className = `${VIGNETTE_BASE} ${VIGNETTE[worst]}`
+  }
+}
+
 function drawHud(): void {
   dom.count.textContent = `${total - items.length} / ${total}`
   dom.throwBtn.classList.toggle('hidden', decoys === 0)
@@ -2608,6 +2682,16 @@ function drawHud(): void {
     radar.beginPath()
     radar.arc(p.x * k, p.z * k, r, 0, Math.PI * 2)
     radar.fill()
+  }
+  if (FPS) {
+    for (const n of npcs) {
+      radar.fillStyle = RADAR_CONE[threats.get(n) ?? 'idle']
+      radar.beginPath()
+      radar.moveTo(n.x * k, n.z * k)
+      radar.arc(n.x * k, n.z * k, cfg.range * k, n.dir - cfg.halfAngle, n.dir + cfg.halfAngle)
+      radar.closePath()
+      radar.fill()
+    }
   }
   for (const n of npcs) dot(n, '#ff4d4d', 2.5)
   for (const item of items) dot(item, '#ffd400', 4)
@@ -2685,10 +2769,11 @@ function frame(now: number): void {
     }
     if (phase === 'playing') showPause(absent)
     drawHud()
+    if (FPS) drawThreats()
     // Cámara en el punto medio de quienes juegan; con dos se aleja lo justo para que quepan.
     const [a, b] = crew
     if (FPS) {
-      eyes(player.x, player.z)
+      eyes(player.x, player.z, dt)
     } else if (a && b) {
       lookAt((a.x + b.x) / 2, (a.z + b.z) / 2)
       // coopZoom supone la vista del nivel 1: se devuelven las posiciones a ese lado.
