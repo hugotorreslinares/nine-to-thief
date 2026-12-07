@@ -9,7 +9,7 @@ import { bakeChildren, mergeColored } from './bake.ts'
 import { loadClears, markCleared } from './clears.ts'
 import { SUPPORT_URL } from './preorder.ts'
 import { PixelPass } from './pixel.ts'
-import { PIXEL, HORROR, LITE, TOUCH, TV } from './device.ts'
+import { FPS, PIXEL, HORROR, LITE, TOUCH, TV } from './device.ts'
 import { buildFigure, baseScale, idleFigure, loadPersonFigure, reactFigure, setMask, swingLimbs, updateModels } from './figure.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { SPEED_BONUS_PERCENT } from './config.ts'
@@ -108,7 +108,7 @@ declare global {
 }
 /** Más rayos = el cono recorta mejor las esquinas de las paredes (con pocos, el triángulo entre dos rayos las atraviesa). */
 const RAYS = LITE ? 48 : 96
-const WALL_H = 1.2
+const WALL_H = FPS ? 3 : 1.2 // en primera persona las paredes llegan por encima de la vista
 const CONE = { idle: 0xffe066, inside: 0xff9f1a, alert: 0xff2d2d } as const
 
 /** Muebles que el jugador puede empujar como las sillas: plantas y el dispensador de agua. */
@@ -174,7 +174,10 @@ sun.shadow.bias = -0.0004
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 })
 scene.add(sun, sun.target)
 
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
+const fpsCamera = new THREE.PerspectiveCamera(75, 1, 0.05, 200)
+fpsCamera.rotation.order = 'YXZ'
+const camera: THREE.Camera = FPS ? fpsCamera : ortho
 
 /** Zoom de la cámara compartida: 1 con un jugador; con dos se aleja lo justo para que quepan. */
 let zoom = 1
@@ -188,12 +191,17 @@ function baseView(): number {
 
 function applyView(): void {
   const aspect = innerWidth / innerHeight
+  if (FPS) {
+    fpsCamera.aspect = aspect
+    fpsCamera.updateProjectionMatrix()
+    return
+  }
   const view = baseView() * zoom
-  camera.left = (-view * aspect) / 2
-  camera.right = (view * aspect) / 2
-  camera.top = view / 2
-  camera.bottom = -view / 2
-  camera.updateProjectionMatrix()
+  ortho.left = (-view * aspect) / 2
+  ortho.right = (view * aspect) / 2
+  ortho.top = view / 2
+  ortho.bottom = -view / 2
+  ortho.updateProjectionMatrix()
 }
 
 function resize(): void {
@@ -227,9 +235,41 @@ function setViewTurns(turns: number): void {
 }
 
 function lookAt(x: number, z: number): void {
+  if (FPS) {
+    // Fuera de partida (menú) se ve el mapa desde arriba.
+    fpsCamera.position.set(x, 26, z + 20)
+    fpsCamera.lookAt(x, 0, z)
+    return
+  }
   const offset = rotateView(15, 15)
   camera.position.set(x + offset.x, CAMERA_HEIGHT, z + offset.z)
   camera.lookAt(x, 0, z)
+}
+
+/** Primera persona: hacia dónde mira el jugador. yaw 0 mira hacia -z; el pitch sube o baja la vista. */
+let yaw = 0
+let pitch = 0
+const EYE_HEIGHT = 1.5
+const LOOK_SPEED = 0.0025
+
+function eyes(x: number, z: number): void {
+  fpsCamera.position.set(x, EYE_HEIGHT, z)
+  fpsCamera.rotation.set(pitch, yaw, 0)
+  dom.radar.style.rotate = `${(yaw * 180) / Math.PI}deg` // el radar gira para que "arriba" sea hacia donde se mira
+}
+
+if (FPS) {
+  // Un clic con la partida en marcha captura el ratón; Esc lo libera (y abre el menú).
+  // Si el navegador no deja capturarlo, se mira arrastrando con el botón pulsado.
+  document.addEventListener('click', () => {
+    if (phase !== 'playing' || document.pointerLockElement) return
+    Promise.resolve(canvas.requestPointerLock()).catch((err: unknown) => console.warn('Sin captura de ratón: se mira arrastrando', err))
+  })
+  document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement !== canvas && e.buttons !== 1) return
+    yaw -= e.movementX * LOOK_SPEED
+    pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * LOOK_SPEED))
+  })
 }
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -2354,7 +2394,10 @@ function update(dt: number): void {
     const ix = (own ? held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + stick.x : 0) + (pad?.x ?? 0)
     const iy = (own ? held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stick.y : 0) + (pad?.y ?? 0)
     // La palanca va hacia donde se ve en pantalla: se gira igual que la cámara.
-    const { x: mx, z: mz } = rotateView(ix - iy, -ix - iy)
+    // En primera persona, adelante es hacia donde mira el jugador y la palanca se mueve en su propia derecha.
+    const { x: mx, z: mz } = FPS && own
+      ? { x: ix * Math.cos(yaw) - iy * Math.sin(yaw), z: -ix * Math.sin(yaw) - iy * Math.cos(yaw) }
+      : rotateView(ix - iy, -ix - iy)
     const moving = !grabbing && (mx !== 0 || mz !== 0)
     if (moving) {
       if (frameCount % 6 === 0) puffDust(p.x, p.z)
@@ -2407,9 +2450,11 @@ function update(dt: number): void {
       p.dir = turnToward(p.dir, Math.atan2(target.z - p.z, target.x - p.x), 14 * dt)
     }
 
+    if (FPS && own) p.dir = Math.atan2(-Math.cos(yaw), -Math.sin(yaw))
     const fig = figureOf(p.char)
     place(fig, p.x, p.z, p.dir, moving ? clock * 11 : undefined)
-    fig.visible = p.cloakT <= 0 || Math.floor(clock * 12) % 2 === 0
+    fig.visible = !(FPS && own) && (p.cloakT <= 0 || Math.floor(clock * 12) % 2 === 0) // en primera persona uno no se ve a sí mismo
+    p.ring.visible = !(FPS && own)
     p.ring.position.set(p.x, 0.05, p.z)
     p.ring.material.color.set(p.cloakT > 0 ? 0xffffff : p.color)
   }
@@ -2602,7 +2647,9 @@ function frame(now: number): void {
     drawHud()
     // Cámara en el punto medio de quienes juegan; con dos se aleja lo justo para que quepan.
     const [a, b] = crew
-    if (a && b) {
+    if (FPS) {
+      eyes(player.x, player.z)
+    } else if (a && b) {
       lookAt((a.x + b.x) / 2, (a.z + b.z) / 2)
       // coopZoom supone la vista del nivel 1: se devuelven las posiciones a ese lado.
       const back = (4 - viewTurns) % 4
@@ -2614,6 +2661,7 @@ function frame(now: number): void {
   } else if (phase === 'menu') {
     lookAt(MAP.w / 2, MAP.d / 2)
   }
+  if (FPS && phase !== 'playing' && document.pointerLockElement) document.exitPointerLock()
   if (Math.abs(wantZoom - zoom) > 0.002) {
     zoom += (wantZoom - zoom) * Math.min(1, dt * 3)
     applyView()

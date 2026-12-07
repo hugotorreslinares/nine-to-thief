@@ -12,3 +12,6 @@ export const HORROR = new URLSearchParams(location.search).get('modo') === 'terr
 
 /** ?estilo=pixel: la escena se dibuja a baja resolución, con paleta reducida y contorno, como pixel art. */
 export const PIXEL = new URLSearchParams(location.search).get('estilo') === 'pixel'
+
+/** ?vista=fps: primera persona. La cámara va en los ojos del jugador y mira con el ratón (prototipo, un solo jugador). */
+export const FPS = new URLSearchParams(location.search).get('vista') === 'fps'
