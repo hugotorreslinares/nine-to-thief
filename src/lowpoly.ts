@@ -468,6 +468,12 @@ function bodyPieces(look: Look, { wide }: Dims): Piece[] {
     } else if (item === 'scarf') {
       add(loft([{ y: 1.2, rx: 0.1, rz: 0.12, zig: 0.08 }, { y: 1.3, rx: 0.085, rz: 0.1, zig: 0.08 }], { n: SIDES * 2, top: false, bottom: false }), 0xe11d48)
       add(block([0.02, 0.3, 0.07], [front(1.0) + 0.016, 1.04, 0.07], 0.7), 0xe11d48)
+    } else if (item === 'rifle') {
+      // Fusil colgado a la espalda: culata, cañón largo en diagonal y mira.
+      const at = -front(1.0) - 0.05
+      add(block([0.045, 1.05, 0.05], [at, 1.0, 0.03], 0.5, [0, 0, 0.32]), 0x2a2d31)
+      add(block([0.06, 0.28, 0.06], [at - 0.03, 0.52, 0.03], 0.6, [0, 0, 0.32]), 0x6b4f2d)
+      add(block([0.04, 0.16, 0.04], [at + 0.01, 1.05, 0.03], 0.4, [0, 0, 0.32]), 0x111111)
     } else if (item === 'bowtie') {
       for (const side of [1, -1]) add(prism([[front(1.22) + 0.012, 1.215, 0.0], [front(1.22) + 0.012, 1.215, 0.0], [front(1.22) + 0.012, 1.215, 0.0]], [[front(1.22) + 0.016, 1.255, side * 0.06], [front(1.22) + 0.016, 1.175, side * 0.06], [front(1.22) + 0.026, 1.215, side * 0.045]]), 0xe11d48)
       add(gem([front(1.22) + 0.02, 1.215, 0], [0.012, 0.016, 0.014]), 0xe11d48)

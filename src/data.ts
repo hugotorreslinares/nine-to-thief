@@ -4,7 +4,7 @@ import { box, type Box, type Pt } from './logic.ts'
 
 export type Hair = 'short' | 'bald' | 'balding' | 'long' | 'bun' | 'curly'
 
-export type Gear = 'headset' | 'cap' | 'lanyard' | 'scarf' | 'earrings' | 'bowtie' | 'wolf'
+export type Gear = 'headset' | 'cap' | 'lanyard' | 'scarf' | 'earrings' | 'bowtie' | 'wolf' | 'rifle'
 
 export interface Look {
   readonly skin: number
@@ -34,6 +34,8 @@ export type Effect =
   | { readonly kind: 'time'; readonly seconds: number }
   /** Devora al vigilante más cercano dentro de `range`, solo si ningún otro lo está viendo. */
   | { readonly kind: 'devour'; readonly range: number }
+  /** Mira telescópica con `shots` balas por nivel: cada disparo que da a un vigilante lo deja ciego `seconds` segundos. */
+  | { readonly kind: 'sniper'; readonly shots: number; readonly seconds: number }
   /** Los `max` vigilantes más cercanos dentro de `radius` roban por el jugador durante `seconds`. */
   | { readonly kind: 'convert'; readonly radius: number; readonly max: number; readonly seconds: number }
 
@@ -44,6 +46,8 @@ export interface Character {
   readonly hero?: boolean
   /** Personaje creado por el jugador en este dispositivo: como el protagonista, solo se juega (no es vigilante) y no trae escritorio propio. */
   readonly custom?: boolean
+  /** Personaje extra que solo se juega: no es vigilante ni trae escritorio propio (usa el del protagonista). */
+  readonly extra?: boolean
   /** Retrato propio (data URL JPEG) para quien no tiene foto en /portraits. */
   readonly portrait?: string
   readonly look: Look
@@ -169,11 +173,36 @@ export const BASE_CHARACTERS: readonly Character[] = [
   },
 ]
 
-/** Los del juego y, si el jugador creó uno, el suyo al final. */
-export const CHARACTERS: readonly Character[] = [...BASE_CHARACTERS, ...loadCustom(BASE_CHARACTERS)]
+const HERO = BASE_CHARACTERS.find((c) => c.hero) ?? (() => { throw new Error('Sin protagonista') })()
+
+/** Retrato del francotirador: ilustración propia, porque no tiene foto generada. */
+const SNIPER_PORTRAIT = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 480">' +
+    '<defs><radialGradient id="g" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#3b4a2c"/><stop offset="1" stop-color="#141a10"/></radialGradient></defs>' +
+    '<rect width="410" height="480" fill="url(#g)"/>' +
+    '<g stroke="#9acd32" stroke-opacity=".28" stroke-width="3" fill="none"><circle cx="205" cy="210" r="175"/><path d="M205 20V400M20 210H390"/></g>' +
+    '<path d="M30 480Q40 372 150 352H260Q370 372 380 480Z" fill="#4b5d3a"/>' +
+    '<rect x="178" y="300" width="54" height="70" fill="#c18f69"/>' +
+    '<g transform="rotate(-28 205 360)"><rect x="10" y="346" width="390" height="18" rx="7" fill="#25282c"/><rect x="190" y="322" width="84" height="24" rx="10" fill="#111"/><rect x="0" y="342" width="90" height="26" rx="8" fill="#6b4f2d"/></g>' +
+    '<ellipse cx="205" cy="228" rx="82" ry="98" fill="#d8a47f"/>' +
+    '<path d="M117 214Q120 112 205 108Q290 112 293 214Q205 184 117 214Z" fill="#33411f"/>' +
+    '<rect x="128" y="226" width="68" height="30" rx="10" fill="#0d0d0f"/><rect x="214" y="226" width="68" height="30" rx="10" fill="#0d0d0f"/><rect x="190" y="234" width="30" height="6" fill="#0d0d0f"/>' +
+    '<path d="M162 296Q205 328 248 296" stroke="#7a3b2a" stroke-width="8" stroke-linecap="round" fill="none"/>' +
+  '</svg>',
+)}`
+
+/** Francotirador: personaje extra que solo se juega (ver `extra`). */
+export const SNIPER: Character = {
+  id: 'rex', name: 'Rex', extra: true, portrait: SNIPER_PORTRAIT, home: HERO.home, desk: HERO.desk,
+  look: { skin: 0xd8a47f, hair: 0x2a211b, hairStyle: 'short', top: 0x4b5d3a, bottom: 0x33392b, glasses: true, gear: ['rifle'] },
+  ability: { name: 'Mira telescópica', text: 'Apunta con mira (Q o clic derecho) y dispara (clic o Espacio): 5 balas, cada una deja ciego a un vigilante 15 s.', effect: { kind: 'sniper', shots: 5, seconds: 15 } },
+}
+
+/** Los del juego, el francotirador y, si el jugador creó uno, el suyo al final. */
+export const CHARACTERS: readonly Character[] = [...BASE_CHARACTERS, SNIPER, ...loadCustom(BASE_CHARACTERS)]
 
 /** Personajes que solo se juegan (el protagonista y el propio): no se sientan en la oficina como vigilantes. */
-export const isThief = (c: Character): boolean => c.hero === true || c.custom === true
+export const isThief = (c: Character): boolean => c.hero === true || c.custom === true || c.extra === true
 
 // ---------- Oficina (metros; x hacia la derecha, z hacia abajo) ----------
 // Plano de una oficina de planta abierta a 1 m ≈ 20 px. De izquierda a derecha: la sala principal con el

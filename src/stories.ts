@@ -68,6 +68,10 @@ export const STORIES: Readonly<Record<string, { readonly es: string; readonly en
     es: 'Su discurso de bienvenida convenció a toda la oficina de que robar el papel higiénico es "trabajo en equipo". Nadie recuerda quién lo contrató, y nadie se atreve a preguntar.',
     en: 'His welcome speech convinced the whole office that stealing the toilet paper is "teamwork". Nobody remembers who hired him, and nobody dares to ask.',
   },
+  rex: {
+    es: 'Nadie sabe cuándo entró ni cómo subió el fusil al piso 9. Dice que solo está de paso. Los vigilantes juran que a veces ven un puntito rojo en la pared.',
+    en: 'Nobody knows when he came in or how he got a rifle up to the 9th floor. He says he is just passing through. The guards swear they sometimes see a little red dot on the wall.',
+  },
   ivan: {
     es: 'Ensaya canciones en la oficina "bajito" y se oye en toda la planta. Su gran sueño: cantar en el cumpleaños de alguien sin que lo callen.',
     en: 'He rehearses songs at the office "quietly" and the whole floor hears. His big dream: singing at somebody\'s birthday without being shushed.',

@@ -191,7 +191,7 @@ scene.add(sun, sun.target)
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
 const fpsCamera = new THREE.PerspectiveCamera(75, 1, 0.05, 200)
 fpsCamera.rotation.order = 'YXZ'
-const camera: THREE.Camera = VIEW3D ? fpsCamera : ortho
+let camera: THREE.Camera = VIEW3D ? fpsCamera : ortho
 
 /** Zoom de la cámara compartida: 1 con un jugador; con dos se aleja lo justo para que quepan. */
 let zoom = 1
@@ -205,11 +205,9 @@ function baseView(): number {
 
 function applyView(): void {
   const aspect = innerWidth / innerHeight
-  if (VIEW3D) {
-    fpsCamera.aspect = aspect
-    fpsCamera.updateProjectionMatrix()
-    return
-  }
+  fpsCamera.aspect = aspect
+  fpsCamera.updateProjectionMatrix()
+  if (VIEW3D) return
   const view = baseView() * zoom
   ortho.left = (-view * aspect) / 2
   ortho.right = (view * aspect) / 2
@@ -268,6 +266,13 @@ let yaw = 0
 let pitch = 0
 let lookHeld = false
 let lastLookAt = 0
+/** Francotirador: con la mira puesta la vista pasa a primera persona con zoom, sea cual sea la vista del juego. */
+let scoped = false
+let ammo = 0
+const NORMAL_FOV = 75
+const SCOPE_FOV = 16
+/** Velocidad al caminar con la mira puesta. */
+const SCOPE_MOVE = 0.35
 /** Mirar arriba: en tercera persona la cámara baja con la vista, así que se limita para que no entre en el suelo. */
 const MAX_PITCH = TPS ? 0.35 : 0.9
 const MIN_PITCH = -0.9
@@ -289,14 +294,15 @@ const RIGHT_KEYS = VIEW3D ? ['KeyD'] : ['KeyD', 'ArrowRight']
 const LEFT_KEYS = VIEW3D ? ['KeyA'] : ['KeyA', 'ArrowLeft']
 
 function lookBy(dYaw: number, dPitch: number): void {
-  yaw += dYaw
-  pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, pitch + dPitch))
+  const k = fpsCamera.fov / NORMAL_FOV // con zoom la mirada se mueve menos
+  yaw += dYaw * k
+  pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, pitch + dPitch * k))
   lastLookAt = performance.now()
 }
 
 function eyes(x: number, z: number, dt: number): void {
   if (!lookHeld && performance.now() - lastLookAt > RECENTER_AFTER_MS) pitch *= Math.max(0, 1 - dt * RECENTER_RATE)
-  if (TPS) {
+  if (TPS && !scoped) {
     // La cámara se coloca detrás y a la derecha de la cabeza, y se acerca si una pared se interpone.
     const back = Math.cos(pitch) * TPS_DISTANCE
     const ox = Math.sin(yaw) * back + Math.cos(yaw) * TPS_SHOULDER
@@ -312,42 +318,107 @@ function eyes(x: number, z: number, dt: number): void {
   dom.radar.style.rotate = `${(yaw * 180) / Math.PI}deg` // el radar gira para que "arriba" sea hacia donde se mira
 }
 
-if (VIEW3D) {
-  // Un clic con la partida en marcha captura el ratón; Esc lo libera (y abre el menú).
-  // Si el navegador no deja capturarlo, se mira arrastrando con el botón pulsado.
-  document.addEventListener('click', () => {
-    if (phase !== 'playing' || document.pointerLockElement) return
-    Promise.resolve(canvas.requestPointerLock()).catch((err: unknown) => console.warn('Sin captura de ratón: se mira arrastrando', err))
-  })
-  document.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement !== canvas && e.buttons !== 1) return
-    lookBy(-e.movementX * LOOK_SPEED, -e.movementY * LOOK_SPEED)
-  })
-  // Celular: un dedo arrastrando fuera de la palanca y los botones gira la vista.
-  let lookId: number | undefined
-  let lookX = 0
-  let lookY = 0
-  document.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || phase !== 'playing' || lookId !== undefined) return
-    if (e.target instanceof Element && e.target.closest('button, #stick')) return
-    lookId = e.pointerId
-    lookX = e.clientX
-    lookY = e.clientY
-    lookHeld = true
-  })
-  document.addEventListener('pointermove', (e) => {
+// Un clic con la partida en marcha captura el ratón; Esc lo libera (y abre el menú). Solo si se mira con el ratón: vista 3D o mira del francotirador.
+// Si el navegador no deja capturarlo, se mira arrastrando con el botón pulsado.
+document.addEventListener('click', () => {
+  if (phase !== 'playing' || !(VIEW3D || scoped) || document.pointerLockElement) return
+  Promise.resolve(canvas.requestPointerLock()).catch((err: unknown) => console.warn('Sin captura de ratón: se mira arrastrando', err))
+})
+document.addEventListener('mousemove', (e) => {
+  if (!(VIEW3D || scoped) || (document.pointerLockElement !== canvas && e.buttons !== 1)) return
+  lookBy(-e.movementX * LOOK_SPEED, -e.movementY * LOOK_SPEED)
+})
+// Celular: un dedo arrastrando fuera de la palanca y los botones gira la vista.
+let lookId: number | undefined
+let lookX = 0
+let lookY = 0
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch' || phase !== 'playing' || !(VIEW3D || scoped) || lookId !== undefined) return
+  if (e.target instanceof Element && e.target.closest('button, #stick')) return
+  lookId = e.pointerId
+  lookX = e.clientX
+  lookY = e.clientY
+  lookHeld = true
+})
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== lookId) return
+  lookBy(-(e.clientX - lookX) * TOUCH_LOOK, (lookY - e.clientY) * TOUCH_LOOK)
+  lookX = e.clientX
+  lookY = e.clientY
+})
+for (const type of ['pointerup', 'pointercancel'] as const) {
+  document.addEventListener(type, (e) => {
     if (e.pointerId !== lookId) return
-    lookBy(-(e.clientX - lookX) * TOUCH_LOOK, (lookY - e.clientY) * TOUCH_LOOK)
-    lookX = e.clientX
-    lookY = e.clientY
+    lookId = undefined
+    lookHeld = false
   })
-  for (const type of ['pointerup', 'pointercancel'] as const) {
-    document.addEventListener(type, (e) => {
-      if (e.pointerId !== lookId) return
-      lookId = undefined
-      lookHeld = false
-    })
+}
+
+// Francotirador: clic derecho mantenido apunta, clic izquierdo dispara.
+document.addEventListener('mousedown', (e) => {
+  if (phase !== 'playing' || !sniperOf(player)) return
+  if (e.target instanceof Element && e.target.closest('button')) return
+  if (e.button === 2) setScope(true)
+  else if (e.button === 0) fireSniper()
+})
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 2) setScope(false)
+})
+document.addEventListener('contextmenu', (e) => {
+  if (sniperOf(player)) e.preventDefault()
+})
+
+function sniperOf(p: Player): { readonly shots: number; readonly seconds: number } | undefined {
+  const effect = p.char.ability.effect
+  return effect?.kind === 'sniper' ? effect : undefined
+}
+
+/** Pone o quita la mira. Siempre pasa a primera persona; en la vista cenital apunta hacia donde mira el personaje. */
+function setScope(on: boolean): void {
+  if (on === scoped) return
+  if (on && (phase !== 'playing' || !sniperOf(player))) return
+  scoped = on
+  dom.scope.classList.toggle('hidden', !on)
+  dom.fireBtn.classList.toggle('hidden', !on)
+  if (VIEW3D) return
+  pitch = 0
+  if (on) {
+    yaw = Math.atan2(-Math.cos(player.dir), -Math.sin(player.dir))
+    Promise.resolve(canvas.requestPointerLock()).catch((err: unknown) => console.warn('Sin captura de ratón: se mira arrastrando', err))
+  } else {
+    setViewTurns(viewTurns) // el radar vuelve a girar con la cámara cenital
+    if (document.pointerLockElement) document.exitPointerLock()
   }
+}
+
+/** Mallas del mundo contra las que chocan las balas (paredes y muebles, ya fundidos). */
+const shootables: THREE.Object3D[] = []
+const raycaster = new THREE.Raycaster()
+const CENTER = new THREE.Vector2(0, 0)
+
+/** Dispara por el centro de la mira: si da a un vigilante, lo deja ciego; las paredes y muebles paran la bala. */
+function fireSniper(): void {
+  const gun = sniperOf(player)
+  if (!gun || !scoped || phase !== 'playing') return
+  if (ammo <= 0) return notify(t('Sin balas'))
+  ammo--
+  sfx.shot()
+  pitch = Math.min(MAX_PITCH, pitch + 0.03) // retroceso
+  lastLookAt = performance.now()
+  scene.updateMatrixWorld()
+  raycaster.setFromCamera(CENTER, fpsCamera)
+  const alive = npcs.filter((n) => n.fig.visible)
+  const hit = raycaster.intersectObjects([...shootables, ...alive.map((n) => n.fig)], true)[0]
+  if (!hit) return
+  burstSparks(hit.point)
+  const target = alive.find((n) => {
+    for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o === n.fig) return true
+    return false
+  })
+  if (!target) return
+  // Ciego: su alcance de visión queda en cero (blindK 0) hasta que pasa el tiempo.
+  Object.assign(target, { blindT: gun.seconds, blindK: 0 })
+  floatText(hit.point, t('¡CIEGO!'))
 }
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -397,6 +468,7 @@ for (const [parts, casts, texture] of [[floorParts, false, carpet], [solidParts,
   world.castShadow = casts
   world.receiveShadow = true
   scene.add(world)
+  if (casts) shootables.push(world)
 }
 addFixedContact(scene, FURNITURE.filter((f) => !isPushable(f)).map((f) => f.box)) // sombras de contacto de los muebles fijos
 
@@ -788,6 +860,7 @@ const sfx = {
   pick: (): void => { tone(880, 0, 0.08, 'sine', 0.12); tone(1320, 0.08, 0.12, 'sine', 0.12) },
   win: (): void => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.18, 'triangle', 0.12)) },
   ability: (): void => tone(330, 0, 0.15, 'sawtooth', 0.06),
+  shot: (): void => { tone(140, 0, 0.12, 'sawtooth', 0.12); tone(60, 0.02, 0.2, 'square', 0.08) },
   spot: (): void => { tone(1100, 0, 0.07, 'square', 0.09); tone(1100, 0.1, 0.07, 'square', 0.09) },
 }
 
@@ -946,6 +1019,12 @@ ui.innerHTML = `
     <div id="hintArrow" class="ink pointer-events-none absolute z-10 hidden text-4xl text-yellow-300">▲</div>
     <div id="vignette" class="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-200"></div>
     <div id="threats" class="pointer-events-none absolute inset-0 z-10"></div>
+    <div id="scope" class="pointer-events-none absolute inset-0 z-20 hidden bg-[radial-gradient(circle_at_center,transparent_0,transparent_34vmin,#000_34.5vmin)]">
+      <div class="absolute top-1/2 left-0 h-px w-full bg-black/80"></div>
+      <div class="absolute top-0 left-1/2 h-full w-px bg-black/80"></div>
+      <div class="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500"></div>
+      <p id="scopeAmmo" class="ink absolute bottom-6 left-1/2 -translate-x-1/2 text-2xl tracking-widest text-yellow-300"></p>
+    </div>
     <div class="ink absolute top-3 left-3 text-base md:top-4 md:left-4 md:text-2xl">
       <div id="mission" class="text-yellow-300"></div>
       <div id="count" class="text-2xl md:text-4xl"></div>
@@ -978,6 +1057,7 @@ ui.innerHTML = `
       <div id="stick" class="pointer-events-auto absolute bottom-6 left-6 flex size-32 touch-none items-center justify-center rounded-full border-4 border-white/50 bg-black/30">
         <div id="knob" class="size-14 rounded-full bg-white/70"></div>
       </div>
+      <button id="fireBtn" class="ink pointer-events-auto absolute right-32 bottom-10 z-30 hidden size-24 touch-none rounded-full border-4 border-black bg-red-500/90 text-xl">${t('DISPARAR')}</button>
       <button id="grabBtn" class="ink pointer-events-auto absolute right-6 bottom-6 size-24 touch-none rounded-full border-4 border-black bg-yellow-400/90 text-xl">${t('ROBAR')}</button>
     </div>
   </div>
@@ -1116,6 +1196,9 @@ const dom = {
   hintArrow: el<HTMLDivElement>('#hintArrow'),
   vignette: el<HTMLDivElement>('#vignette'),
   threats: el<HTMLDivElement>('#threats'),
+  scope: el<HTMLDivElement>('#scope'),
+  scopeAmmo: el<HTMLParagraphElement>('#scopeAmmo'),
+  fireBtn: el<HTMLButtonElement>('#fireBtn'),
   muteBtn: el<HTMLButtonElement>('#muteBtn'),
   notice: el<HTMLDivElement>('#notice'),
   signup: el<HTMLDialogElement>('#signup'),
@@ -1686,6 +1769,11 @@ function startLevel(): void {
     const s = resolveCircle(SPAWN.x + 0.9 * p.slot, SPAWN.z, PLAYER_R, SOLID)
     Object.assign(p, { x: s.x, z: s.z, dir: -Math.PI / 2, grab: 0, cooldown: 0, cloakT: 0, dashT: 0, dashK: 1 })
     if (VIEW3D && p === player) yaw = Math.atan2(s.x - MAP.w / 2, s.z - MAP.d / 2) // empieza mirando hacia el centro de la oficina
+    if (p === player) {
+      ammo = sniperOf(p)?.shots ?? 0
+      setScope(false)
+      if (sniperOf(p)) notify(t('Q o clic derecho: mira · clic o Espacio: disparar'))
+    }
     p.ring.visible = crew.includes(p)
     p.sweat.visible = false
     padSeen[p.slot] = false
@@ -1940,6 +2028,7 @@ function updateThieves(dt: number): boolean {
 function useAbility(p: Player): void {
   const { effect, cooldown: wait } = p.char.ability
   if (!effect || p.cooldown > 0 || phase !== 'playing' || !crew.includes(p)) return
+  if (effect.kind === 'sniper') return p === player ? setScope(!scoped) : undefined
   if (effect.kind === 'devour') return devour(p, effect.range, wait ?? 0)
   if (effect.kind === 'convert') return convert(p, effect, wait ?? 0)
   p.cooldown = wait ?? 0
@@ -2027,6 +2116,7 @@ for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
   dom.grabBtn.addEventListener(type, () => keys.delete('KeyE'))
 }
 dom.touch.addEventListener('contextmenu', (e) => e.preventDefault())
+dom.fireBtn.addEventListener('pointerdown', fireSniper)
 
 // iOS Safari ignora user-scalable=no y touch-action con dos dedos en elementos distintos:
 // se cancela el pellizco siempre, y cualquier arrastre fuera del menú (que sí necesita scroll).
@@ -2247,13 +2337,14 @@ addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return // escribiendo, o con la lista de espera abierta
   const id = keyId(e)
   // Jugando, las flechas y OK no deben mover el foco ni pulsar botones de la interfaz.
-  if (phase === 'playing' && (id.startsWith('Arrow') || id === 'Enter')) e.preventDefault()
+  if (phase === 'playing' && (id.startsWith('Arrow') || id === 'Enter' || id === 'Space')) e.preventDefault()
   keys.add(id)
   if (e.repeat) return
   if (ABILITY_KEYS.has(id) || ABILITY_KEYS.has(e.key)) useAbility(player)
   else if (id === 'KeyZ') toggleZoom()
   else if (id === 'KeyM') toggleMute()
   else if (id === 'KeyF') throwDecoy()
+  else if (id === 'Space') fireSniper()
   else if (id === 'Enter') confirm()
   else if (id === 'Escape' && phase !== 'menu') showMenu()
 })
@@ -2478,19 +2569,19 @@ function update(dt: number): void {
     plans.push({ p, target, grabbing })
 
     // Pantalla: derecha = (1, -1), arriba = (-1, -1) sobre XZ.
-    if (VIEW3D && own) lookBy(-(held('ArrowRight') - held('ArrowLeft')) * KEY_TURN * dt, 0)
+    if ((VIEW3D || scoped) && own) lookBy(-(held('ArrowRight') - held('ArrowLeft')) * KEY_TURN * dt, 0)
     const ix = (own ? held(...RIGHT_KEYS) - held(...LEFT_KEYS) + stick.x : 0) + (pad?.x ?? 0)
     const iy = (own ? held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + stick.y : 0) + (pad?.y ?? 0)
     // La palanca va hacia donde se ve en pantalla: se gira igual que la cámara.
     // En primera persona, adelante es hacia donde mira el jugador y la palanca se mueve en su propia derecha.
-    const { x: mx, z: mz } = VIEW3D && own
+    const { x: mx, z: mz } = (VIEW3D || scoped) && own
       ? { x: ix * Math.cos(yaw) - iy * Math.sin(yaw), z: -ix * Math.sin(yaw) - iy * Math.cos(yaw) }
       : rotateView(ix - iy, -ix - iy)
     const moving = !grabbing && (mx !== 0 || mz !== 0)
     if (moving) {
       if (frameCount % 6 === 0) puffDust(p.x, p.z)
       const len = Math.hypot(mx, mz)
-      const speed = BASE_SPEED * (p.char.speed ?? 1) * (p.dashT > 0 ? p.dashK : 1) * (1 + (cleanLoot * SPEED_BONUS_PERCENT) / 100)
+      const speed = BASE_SPEED * (p.char.speed ?? 1) * (own && scoped ? SCOPE_MOVE : 1) * (p.dashT > 0 ? p.dashK : 1) * (1 + (cleanLoot * SPEED_BONUS_PERCENT) / 100)
       let next = resolveCircle(p.x + (mx / len) * speed * dt, p.z + (mz / len) * speed * dt, PLAYER_R, SOLID)
       // A los vigilantes se les puede empujar un poco: ceden la mayor parte y el jugador avanza más lento.
       for (const n of npcs) {
@@ -2538,11 +2629,11 @@ function update(dt: number): void {
       p.dir = turnToward(p.dir, Math.atan2(target.z - p.z, target.x - p.x), 14 * dt)
     }
 
-    if (FPS && own) p.dir = Math.atan2(-Math.cos(yaw), -Math.sin(yaw))
+    if ((FPS || scoped) && own) p.dir = Math.atan2(-Math.cos(yaw), -Math.sin(yaw))
     const fig = figureOf(p.char)
     place(fig, p.x, p.z, p.dir, moving ? clock * 11 : undefined)
-    fig.visible = !(FPS && own) && (p.cloakT <= 0 || Math.floor(clock * 12) % 2 === 0) // en primera persona uno no se ve a sí mismo
-    p.ring.visible = !(FPS && own)
+    fig.visible = !((FPS || scoped) && own) && (p.cloakT <= 0 || Math.floor(clock * 12) % 2 === 0) // en primera persona uno no se ve a sí mismo
+    p.ring.visible = !((FPS || scoped) && own)
     p.ring.position.set(p.x, 0.05, p.z)
     p.ring.material.color.set(p.cloakT > 0 ? 0xffffff : p.color)
   }
@@ -2614,6 +2705,7 @@ function update(dt: number): void {
 /** Estado de la habilidad de un jugador: pasiva, usada, segundos de recarga o lista (con su botón). */
 function abilityText(p: Player, ready: string): string {
   const { effect } = p.char.ability
+  if (effect?.kind === 'sniper') return p === player ? `${ammo}/${effect.shots} ${t('BALAS')}` : ready
   return !effect ? t('PASIVA') : p.cooldown > 99 ? t('USADA') : p.cooldown > 0 ? `${Math.ceil(p.cooldown)} s` : ready
 }
 
@@ -2688,6 +2780,8 @@ function drawHud(): void {
   dom.throwBtn.classList.toggle('hidden', decoys === 0)
   dom.throwBtn.innerHTML = `${icon('target')}${t('LANZAR')} ×${decoys}${TV ? '' : ' (F)'}`
   drawHint()
+  const shots = sniperOf(player)?.shots ?? 0
+  dom.scopeAmmo.textContent = '●'.repeat(ammo) + '○'.repeat(Math.max(0, shots - ammo))
   const secs = Math.max(0, Math.ceil(timeLeft))
   dom.timer.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
   dom.timer.classList.toggle('text-red-500', timeLeft <= 10)
@@ -2793,7 +2887,7 @@ function frame(now: number): void {
     if (VIEW3D) drawThreats()
     // Cámara en el punto medio de quienes juegan; con dos se aleja lo justo para que quepan.
     const [a, b] = crew
-    if (VIEW3D) {
+    if (VIEW3D || scoped) {
       eyes(player.x, player.z, dt)
     } else if (a && b) {
       lookAt((a.x + b.x) / 2, (a.z + b.z) / 2)
@@ -2828,6 +2922,13 @@ function frame(now: number): void {
     item.mesh.rotation.y += dt * 14
   }
   // El menú no necesita 60 fps: se dibuja a 30. Las sombras se actualizan en cuadros alternos.
+  if (phase !== 'playing') setScope(false)
+  camera = VIEW3D || scoped ? fpsCamera : ortho
+  const wantFov = scoped ? SCOPE_FOV : NORMAL_FOV
+  if (Math.abs(fpsCamera.fov - wantFov) > 0.05) {
+    fpsCamera.fov += (wantFov - fpsCamera.fov) * Math.min(1, dt * 12)
+    fpsCamera.updateProjectionMatrix()
+  }
   camera.updateMatrixWorld()
   placeHeadUi()
   updateContact()
