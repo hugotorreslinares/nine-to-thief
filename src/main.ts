@@ -273,6 +273,11 @@ const NORMAL_FOV = 75
 const SCOPE_FOV = 16
 /** Velocidad al caminar con la mira puesta. */
 const SCOPE_MOVE = 0.35
+/** Sensibilidad mínima con la mira (1 = la normal): con el zoom completo sería demasiado lenta. */
+const SCOPE_SENS = 0.5
+/** Ayuda de puntería: ángulo (radianes) alrededor de la retícula en el que un vigilante cuenta como apuntado. */
+const ASSIST_ANGLE = 0.03
+const AIM_HEIGHT = 1
 /** Mirar arriba: en tercera persona la cámara baja con la vista, así que se limita para que no entre en el suelo. */
 const MAX_PITCH = TPS ? 0.35 : 0.9
 const MIN_PITCH = -0.9
@@ -294,14 +299,14 @@ const RIGHT_KEYS = VIEW3D ? ['KeyD'] : ['KeyD', 'ArrowRight']
 const LEFT_KEYS = VIEW3D ? ['KeyA'] : ['KeyA', 'ArrowLeft']
 
 function lookBy(dYaw: number, dPitch: number): void {
-  const k = fpsCamera.fov / NORMAL_FOV // con zoom la mirada se mueve menos
+  const k = Math.max(SCOPE_SENS, fpsCamera.fov / NORMAL_FOV) // con zoom la mirada se mueve menos
   yaw += dYaw * k
   pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, pitch + dPitch * k))
   lastLookAt = performance.now()
 }
 
 function eyes(x: number, z: number, dt: number): void {
-  if (!lookHeld && performance.now() - lastLookAt > RECENTER_AFTER_MS) pitch *= Math.max(0, 1 - dt * RECENTER_RATE)
+  if (!scoped && !lookHeld && performance.now() - lastLookAt > RECENTER_AFTER_MS) pitch *= Math.max(0, 1 - dt * RECENTER_RATE)
   if (TPS && !scoped) {
     // La cámara se coloca detrás y a la derecha de la cabeza, y se acerca si una pared se interpone.
     const back = Math.cos(pitch) * TPS_DISTANCE
@@ -325,7 +330,7 @@ document.addEventListener('click', () => {
   Promise.resolve(canvas.requestPointerLock()).catch((err: unknown) => console.warn('Sin captura de ratón: se mira arrastrando', err))
 })
 document.addEventListener('mousemove', (e) => {
-  if (!(VIEW3D || scoped) || (document.pointerLockElement !== canvas && e.buttons !== 1)) return
+  if (!(VIEW3D || scoped) || (!scoped && document.pointerLockElement !== canvas && e.buttons !== 1)) return
   lookBy(-e.movementX * LOOK_SPEED, -e.movementY * LOOK_SPEED)
 })
 // Celular: un dedo arrastrando fuera de la palanca y los botones gira la vista.
@@ -359,7 +364,10 @@ document.addEventListener('mousedown', (e) => {
   if (phase !== 'playing' || !sniperOf(player)) return
   if (e.target instanceof Element && e.target.closest('button')) return
   if (e.button === 2) setScope(true)
-  else if (e.button === 0) fireSniper()
+  else if (e.button === 0) {
+    if (scoped) lockMouse()
+    fireSniper()
+  }
 })
 document.addEventListener('mouseup', (e) => {
   if (e.button === 2) setScope(false)
@@ -380,15 +388,21 @@ function setScope(on: boolean): void {
   scoped = on
   dom.scope.classList.toggle('hidden', !on)
   dom.fireBtn.classList.toggle('hidden', !on)
+  if (on) lockMouse()
   if (VIEW3D) return
   pitch = 0
   if (on) {
     yaw = Math.atan2(-Math.cos(player.dir), -Math.sin(player.dir))
-    Promise.resolve(canvas.requestPointerLock()).catch((err: unknown) => console.warn('Sin captura de ratón: se mira arrastrando', err))
   } else {
     setViewTurns(viewTurns) // el radar vuelve a girar con la cámara cenital
     if (document.pointerLockElement) document.exitPointerLock()
   }
+}
+
+/** Captura el ratón para apuntar sin que el cursor llegue al borde de la pantalla. */
+function lockMouse(): void {
+  if (document.pointerLockElement) return
+  Promise.resolve(canvas.requestPointerLock()).catch((err: unknown) => console.warn('Sin captura de ratón: se apunta igual moviéndolo', err))
 }
 
 /** Mallas del mundo contra las que chocan las balas (paredes y muebles, ya fundidos). */
@@ -405,20 +419,46 @@ function fireSniper(): void {
   sfx.shot()
   pitch = Math.min(MAX_PITCH, pitch + 0.03) // retroceso
   lastLookAt = performance.now()
+  const aim = aimAt()
+  if (aim.point) burstSparks(aim.point)
+  if (!aim.npc || !aim.point) return
+  // Ciego: su alcance de visión queda en cero (blindK 0) hasta que pasa el tiempo.
+  Object.assign(aim.npc, { blindT: gun.seconds, blindK: 0 })
+  floatText(aim.point, t('¡CIEGO!'))
+}
+
+const AIM_POINT = new THREE.Vector3()
+const aimOwner = (obj: THREE.Object3D, n: Npc): boolean => {
+  for (let o: THREE.Object3D | null = obj; o; o = o.parent) if (o === n.fig) return true
+  return false
+}
+
+/**
+ * Qué hay bajo la retícula: el vigilante al que apunta, o el punto donde chocaría la bala. Con ayuda: un vigilante
+ * muy cerca de la retícula (ASSIST_ANGLE) cuenta como apuntado si no hay pared entre él y el jugador.
+ */
+function aimAt(): { readonly npc?: Npc; readonly point?: THREE.Vector3 } {
   scene.updateMatrixWorld()
   raycaster.setFromCamera(CENTER, fpsCamera)
+  const { origin, direction } = raycaster.ray
   const alive = npcs.filter((n) => n.fig.visible)
   const hit = raycaster.intersectObjects([...shootables, ...alive.map((n) => n.fig)], true)[0]
-  if (!hit) return
-  burstSparks(hit.point)
-  const target = alive.find((n) => {
-    for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o === n.fig) return true
-    return false
-  })
-  if (!target) return
-  // Ciego: su alcance de visión queda en cero (blindK 0) hasta que pasa el tiempo.
-  Object.assign(target, { blindT: gun.seconds, blindK: 0 })
-  floatText(hit.point, t('¡CIEGO!'))
+  const direct = hit ? alive.find((n) => aimOwner(hit.object, n)) : undefined
+  if (direct) return { npc: direct, point: hit?.point }
+  let best: { readonly npc: Npc; readonly angle: number } | undefined
+  const aim = direction.clone()
+  for (const n of alive) {
+    AIM_POINT.set(n.x, AIM_HEIGHT, n.z).sub(origin)
+    const angle = AIM_POINT.angleTo(aim)
+    if (angle >= ASSIST_ANGLE || (best && angle >= best.angle)) continue
+    const dist = AIM_POINT.length()
+    raycaster.set(origin, AIM_POINT.normalize())
+    raycaster.far = dist
+    const blocked = raycaster.intersectObjects(shootables, false).length > 0
+    raycaster.far = Infinity
+    if (!blocked) best = { npc: n, angle }
+  }
+  return best ? { npc: best.npc, point: new THREE.Vector3(best.npc.x, AIM_HEIGHT, best.npc.z) } : { point: hit?.point }
 }
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -1022,7 +1062,7 @@ ui.innerHTML = `
     <div id="scope" class="pointer-events-none absolute inset-0 z-20 hidden bg-[radial-gradient(circle_at_center,transparent_0,transparent_34vmin,#000_34.5vmin)]">
       <div class="absolute top-1/2 left-0 h-px w-full bg-black/80"></div>
       <div class="absolute top-0 left-1/2 h-full w-px bg-black/80"></div>
-      <div class="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500"></div>
+      <div id="scopeDot" class="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500"></div>
       <p id="scopeAmmo" class="ink absolute bottom-6 left-1/2 -translate-x-1/2 text-2xl tracking-widest text-yellow-300"></p>
     </div>
     <div class="ink absolute top-3 left-3 text-base md:top-4 md:left-4 md:text-2xl">
@@ -1198,6 +1238,7 @@ const dom = {
   threats: el<HTMLDivElement>('#threats'),
   scope: el<HTMLDivElement>('#scope'),
   scopeAmmo: el<HTMLParagraphElement>('#scopeAmmo'),
+  scopeDot: el<HTMLDivElement>('#scopeDot'),
   fireBtn: el<HTMLButtonElement>('#fireBtn'),
   muteBtn: el<HTMLButtonElement>('#muteBtn'),
   notice: el<HTMLDivElement>('#notice'),
@@ -2923,6 +2964,11 @@ function frame(now: number): void {
   }
   // El menú no necesita 60 fps: se dibuja a 30. Las sombras se actualizan en cuadros alternos.
   if (phase !== 'playing') setScope(false)
+  if (scoped && frameCount % 3 === 0) {
+    // La retícula se pone verde y grande cuando un disparo ahora acertaría a un vigilante.
+    fpsCamera.updateMatrixWorld()
+    dom.scopeDot.className = `absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${aimAt().npc ? 'size-3 bg-lime-400' : 'size-1.5 bg-red-500'}`
+  }
   camera = VIEW3D || scoped ? fpsCamera : ortho
   const wantFov = scoped ? SCOPE_FOV : NORMAL_FOV
   if (Math.abs(fpsCamera.fov - wantFov) > 0.05) {
