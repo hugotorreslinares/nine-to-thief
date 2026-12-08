@@ -79,7 +79,7 @@ function loadCloseUp(): boolean {
 const pick = (touch: string, tv: string, keyboard: string): string => t(TOUCH ? touch : TV ? tv : keyboard)
 /** Leyenda de controles durante la partida: teclas en cajitas y lo que hace cada una. Solo textos propios. */
 function legendHtml(): string {
-  const key = (k: string): string => `<kbd class="rounded bg-white px-1.5 font-sans font-bold tracking-normal text-black [text-shadow:none]">${k}</kbd>`
+  const key = (k: string): string => `<kbd class="rounded border border-b-2 border-slate-400 bg-slate-100 px-1.5 font-sans font-bold tracking-normal text-slate-800">${k}</kbd>`
   const item = (keys: string, what: string): string => `<span class="flex items-center gap-1">${keys} <span>${what}</span></span>`
   if (TV) {
     return [
@@ -1065,32 +1065,36 @@ ui.innerHTML = `
       <div id="scopeDot" class="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500"></div>
       <p id="scopeAmmo" class="ink absolute bottom-6 left-1/2 -translate-x-1/2 text-2xl tracking-widest text-yellow-300"></p>
     </div>
-    <div class="ink absolute top-3 left-3 text-base md:top-4 md:left-4 md:text-2xl">
-      <div id="mission" class="text-yellow-300"></div>
-      <div id="count" class="text-2xl md:text-4xl"></div>
+    <div class="sticky absolute top-4 left-3 w-44 px-3 py-2 md:top-5 md:left-4 md:w-60">
+      <div class="text-[10px] tracking-widest uppercase opacity-70 md:text-xs">${t('PENDIENTES')}</div>
+      <div id="mission" class="text-sm leading-tight md:text-base"></div>
+      <div id="count" class="text-3xl md:text-5xl"></div>
     </div>
-    <div class="ink absolute top-3 right-3 flex flex-col items-end md:top-4 md:right-4">
-      <div id="stars" class="text-xl text-yellow-400 md:text-3xl"></div>
-      <div id="timer" class="text-4xl md:text-6xl"></div>
+    <div class="absolute top-3 right-3 flex flex-col items-end gap-2 md:top-4 md:right-4">
+      <div class="clock px-3 py-1 text-right">
+        <div class="text-[10px] tracking-widest uppercase opacity-70 md:text-xs">${t('HORA DE SALIDA')}</div>
+        <div id="timer" class="text-4xl leading-none tabular-nums md:text-6xl"></div>
+      </div>
+      <div id="stars" class="paper rounded px-2 py-0.5 text-xl text-amber-500 md:text-2xl"></div>
       <div class="flex gap-2">
-        <button id="throwBtn" class="pointer-events-auto hidden cursor-pointer rounded border-2 border-black bg-yellow-400/90 px-3 py-1 text-sm text-black"></button>
-        <button id="zoomBtn" class="pointer-events-auto cursor-pointer rounded border-2 border-black bg-sky-500/80 px-3 py-1 text-sm">${icon('search')}${t('ZOOM')}</button>
-        <button id="menuBtn" class="pointer-events-auto cursor-pointer rounded border-2 border-black bg-neutral-800/80 px-3 py-1 text-sm">${t('MENÚ')}</button>
+        <button id="throwBtn" class="btn-office btn-office-warn pointer-events-auto hidden"></button>
+        <button id="zoomBtn" class="btn-office pointer-events-auto">${icon('search')}${t('ZOOM')}</button>
+        <button id="menuBtn" class="btn-office pointer-events-auto">${t('MENÚ')}</button>
       </div>
     </div>
-    <div id="legend" class="ink pointer-events-none absolute bottom-2 left-1/2 flex max-w-[68vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-lg bg-black/55 px-3 py-1 text-xs pointer-coarse:hidden md:text-sm">${legendHtml()}</div>
-    <canvas id="radar" width="192" height="90" class="absolute bottom-16 left-10 rotate-45 rounded border-2 border-black bg-black/60 pointer-coarse:top-24 pointer-coarse:bottom-auto pointer-coarse:left-0 pointer-coarse:scale-50"></canvas>
-    <div id="abilityBox" class="ink pointer-events-auto absolute right-4 bottom-4 cursor-pointer touch-none text-right pointer-coarse:bottom-36">
-      <div id="abilityName" class="text-xl text-sky-300"></div>
-      <div id="abilityState" class="text-3xl"></div>
+    <div id="legend" class="paper pointer-events-none absolute bottom-2 left-1/2 flex max-w-[68vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded px-3 py-1.5 text-xs text-slate-700 pointer-coarse:hidden md:text-sm">${legendHtml()}</div>
+    <canvas id="radar" width="192" height="90" class="absolute bottom-16 left-10 rotate-45 rounded border-2 border-white/80 bg-[#1d3f6e]/90 shadow-lg pointer-coarse:top-24 pointer-coarse:bottom-auto pointer-coarse:left-0 pointer-coarse:scale-50"></canvas>
+    <div id="abilityBox" class="paper pointer-events-auto absolute right-4 bottom-4 cursor-pointer touch-none rounded px-3 py-2 text-right pointer-coarse:bottom-36">
+      <div id="abilityName" class="font-type text-sm text-blue-700 md:text-base"></div>
+      <div id="abilityState" class="font-type text-2xl md:text-3xl"></div>
     </div>
-    <div id="pauseBox" class="ink hidden absolute inset-x-0 top-1/3 z-30 flex-col items-center gap-2 bg-black/70 py-6 text-center">
-      <div id="pauseTitle" class="text-4xl text-yellow-300 md:text-6xl"></div>
-      <div id="pauseText" class="text-xl md:text-3xl"></div>
+    <div id="pauseBox" class="paper hidden absolute inset-x-4 top-1/3 z-30 mx-auto max-w-xl flex-col items-center gap-2 rounded py-6 text-center">
+      <div id="pauseTitle" class="font-type text-3xl text-red-700 md:text-5xl"></div>
+      <div id="pauseText" class="text-lg md:text-2xl"></div>
     </div>
-    <div id="ability2Box" class="ink hidden absolute right-4 bottom-24 text-right">
-      <div id="ability2Name" class="text-lg text-cyan-300"></div>
-      <div id="ability2State" class="text-2xl"></div>
+    <div id="ability2Box" class="paper hidden absolute right-4 bottom-28 rounded px-3 py-2 text-right">
+      <div id="ability2Name" class="font-type text-sm text-cyan-700"></div>
+      <div id="ability2State" class="font-type text-xl"></div>
     </div>
     ${headHtml(0)}${headHtml(1)}
     <div id="touch" class="hidden pointer-coarse:block">
@@ -1101,26 +1105,39 @@ ui.innerHTML = `
       <button id="grabBtn" class="ink pointer-events-auto absolute right-6 bottom-6 size-24 touch-none rounded-full border-4 border-black bg-yellow-400/90 text-xl">${t('ROBAR')}</button>
     </div>
   </div>
-  <div id="notice" class="ink absolute top-24 left-1/2 z-20 hidden w-max max-w-[90vw] -translate-x-1/2 rounded-lg border-2 border-black bg-black/85 px-4 py-2 text-center text-lg text-red-400 md:text-2xl"></div>
-  <div id="banner" class="ink pointer-events-auto absolute inset-0 hidden p-4 flex-col items-center justify-center gap-3 bg-black/50 text-center">
-    <div id="mugshot" class="hidden h-[min(42dvh,20rem)] -rotate-2 border-4 border-white bg-white tracking-normal shadow-2xl [text-shadow:none]"></div>
-    <div id="bannerTitle" class="text-8xl"></div>
-    <div id="bannerText" class="text-xl md:text-3xl"></div>
-    <div id="bannerRank" class="text-xl text-emerald-400 md:text-2xl"></div>
-    <button id="shareBtn" class="hidden cursor-pointer rounded-lg border-2 border-black bg-emerald-500 px-5 py-2 text-xl">${t('COMPARTIR')}</button>
-    <div id="bannerHint" class="text-base text-neutral-300 md:text-xl"></div>
+  <div id="notice" class="paper absolute top-24 left-1/2 z-20 hidden w-max max-w-[90vw] -translate-x-1/2 overflow-hidden rounded border-l-8 border-blue-600 px-4 py-2 text-left"></div>
+  <div id="banner" class="pointer-events-auto absolute inset-0 hidden flex-col items-center gap-3 overflow-y-auto bg-black/55 p-4">
+    <div class="m-auto flex w-full max-w-2xl flex-col items-center gap-3">
+      <div id="mugshot" class="hidden h-[min(30dvh,14rem)] -rotate-2 border-4 border-white bg-white tracking-normal shadow-2xl [text-shadow:none]"></div>
+      <article class="paper paper-lined w-full -rotate-1 px-5 pt-5 pb-6 text-left md:px-10">
+        <header class="memo-head">${t('MEMORANDO')}</header>
+        <dl class="mt-3 space-y-1 font-type text-sm md:text-base">
+          <div class="memo-row"><dt>${t('PARA:')}</dt><dd id="memoTo"></dd></div>
+          <div class="memo-row"><dt>${t('DE:')}</dt><dd id="memoFrom"></dd></div>
+          <div class="memo-row"><dt>${t('FECHA:')}</dt><dd id="memoDate"></dd></div>
+          <div class="memo-row"><dt>${t('ASUNTO:')}</dt><dd id="memoSubject" class="font-bold"></dd></div>
+        </dl>
+        <p id="bannerText" class="mt-4 font-type text-base leading-relaxed md:text-xl"></p>
+        <p id="bannerRank" class="mt-2 font-type text-sm text-blue-700 md:text-lg"></p>
+        <div class="mt-5 flex flex-wrap items-end justify-between gap-3">
+          <div id="bannerHint" class="max-w-[55%] text-xs text-slate-500 md:text-sm"></div>
+          <div id="bannerTitle" class="stamp text-4xl md:text-6xl"></div>
+        </div>
+        <button id="shareBtn" class="btn-office btn-office-primary mt-3 hidden">${t('COMPARTIR')}</button>
+      </article>
+    </div>
   </div>
-  <dialog id="feedback" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-emerald-400 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-    <p class="font-gta mb-1 text-3xl text-emerald-400">${t('TU OPINIÓN')}</p>
-    <p class="mb-3 font-sans text-sm text-neutral-300">${t('Cuéntanos qué funcionó y qué no. Lo leo todo.')}</p>
+  <dialog id="feedback" data-title="${t('Correo nuevo: Tu opinión')}" class="pointer-events-auto m-auto w-full max-w-sm mail-window p-5 backdrop:bg-black/70">
+    <p class="mb-1 text-xl font-semibold text-slate-900">${t('TU OPINIÓN')}</p>
+    <p class="mb-3 font-sans text-sm text-slate-600">${t('Cuéntanos qué funcionó y qué no. Lo leo todo.')}</p>
     <form id="fbForm" class="flex flex-col gap-2 font-sans">
-      <div id="fbStars" class="flex justify-center gap-1 text-3xl text-yellow-300"></div>
-      <textarea id="fbText" required maxlength="1000" rows="4" placeholder="${t('Tu opinión')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text"></textarea>
-      <input id="fbEmail" type="email" maxlength="254" autocomplete="email" placeholder="${t('Correo (opcional, solo si quieres respuesta)')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
+      <div id="fbStars" class="flex justify-center gap-1 text-3xl text-amber-500"></div>
+      <textarea id="fbText" required maxlength="1000" rows="4" placeholder="${t('Tu opinión')}" class="field text-base select-text"></textarea>
+      <input id="fbEmail" type="email" maxlength="254" autocomplete="email" placeholder="${t('Correo (opcional, solo si quieres respuesta)')}" class="field text-base select-text" />
       <input id="fbTrap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px]" />
-      <p id="fbStatus" class="min-h-5 text-sm text-neutral-300"></p>
-      <button id="fbSend" class="font-gta cursor-pointer rounded bg-emerald-500 px-4 py-2 text-xl text-white disabled:opacity-50">${t('ENVIAR')}</button>
-      <button id="fbClose" type="button" class="font-gta cursor-pointer rounded bg-neutral-700 px-4 py-1 text-lg text-white">${t('CERRAR')}</button>
+      <p id="fbStatus" class="min-h-5 text-sm text-slate-600"></p>
+      <button id="fbSend" class="btn-office btn-office-primary">${t('ENVIAR')}</button>
+      <button id="fbClose" type="button" class="btn-office">${t('CERRAR')}</button>
     </form>
   </dialog>
   <div id="padPoster" class="pointer-events-none absolute bottom-2 left-2 z-20 hidden w-40 flex-col items-center gap-1 rounded bg-white p-2 text-center font-sans text-xs leading-tight text-black">
@@ -1140,72 +1157,72 @@ ui.innerHTML = `
     <p id="clears" class="ink hidden text-center text-base text-sky-300 md:text-xl"></p>
     <p id="challenge" class="ink hidden text-center text-lg text-pink-400 md:text-2xl"></p>
     <div class="flex flex-wrap items-center justify-center gap-2">
-      ${SUPPORT_URL ? `<a id="supportBtn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('heart')}${t('APÓYAME · $5.000')}</a>` : ''}
-      <button id="fbBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('message-square')}${t('OPINIÓN')}</button>
-      <button id="createBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('user-plus')}${t('CREAR PERSONAJE')}</button>
-      <button id="muteBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg"></button>
-      <button id="langBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${lang === 'es' ? 'ENGLISH' : 'ESPAÑOL'}</button>
+      ${SUPPORT_URL ? `<a id="supportBtn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer" class="btn-office">${icon('heart')}${t('APÓYAME · $5.000')}</a>` : ''}
+      <button id="fbBtn" class="btn-office">${icon('message-square')}${t('OPINIÓN')}</button>
+      <button id="createBtn" class="btn-office">${icon('user-plus')}${t('CREAR PERSONAJE')}</button>
+      <button id="muteBtn" class="btn-office"></button>
+      <button id="langBtn" class="btn-office">${lang === 'es' ? 'ENGLISH' : 'ESPAÑOL'}</button>
     </div>
-    <dialog id="signup" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-      <p class="mb-1 text-3xl text-yellow-300">${t('CUENTA NUEVA')}</p>
-      <p class="mb-3 font-sans text-sm text-neutral-300">${t('Regístrate una sola vez. Después basta con acercar tu etiqueta para seguir tu partida.')}</p>
+    <dialog id="signup" data-title="${t('Alta de empleado')}" class="pointer-events-auto m-auto w-full max-w-sm mail-window p-5 backdrop:bg-black/70">
+      <p class="mb-1 text-xl font-semibold text-slate-900">${t('CUENTA NUEVA')}</p>
+      <p class="mb-3 font-sans text-sm text-slate-600">${t('Regístrate una sola vez. Después basta con acercar tu etiqueta para seguir tu partida.')}</p>
       <form id="signupForm" class="flex flex-col gap-2 font-sans">
-        <input id="signupName" required maxlength="24" autocomplete="name" placeholder="${t('Tu nombre')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
-        <input id="signupEmail" required type="email" maxlength="254" autocomplete="email" placeholder="${t('Tu correo')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-base text-white select-text" />
-        <p id="signupError" class="min-h-5 text-sm text-red-400"></p>
-        <button id="signupBtn" class="font-gta cursor-pointer rounded bg-yellow-300 px-4 py-2 text-xl text-black disabled:opacity-50">${t('EMPEZAR A ROBAR')}</button>
+        <input id="signupName" required maxlength="24" autocomplete="name" placeholder="${t('Tu nombre')}" class="field text-base select-text" />
+        <input id="signupEmail" required type="email" maxlength="254" autocomplete="email" placeholder="${t('Tu correo')}" class="field text-base select-text" />
+        <p id="signupError" class="min-h-5 text-sm text-red-700"></p>
+        <button id="signupBtn" class="btn-office btn-office-primary">${t('EMPEZAR A ROBAR')}</button>
       </form>
     </dialog>
-    <button id="tvLinkBtn" class="ink hidden cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('tv')}${t('JUGAR EN LA TELE')}</button>
-    <dialog id="tvLink" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-      <p class="mb-1 text-3xl text-yellow-300">${icon('tv')}${t('JUGAR EN LA TELE')}</p>
-      <p class="mb-3 font-sans text-sm text-neutral-300">${t('Abre la app en tu tele y escribe aquí el código de 5 letras que muestra en la pantalla de inicio.')}</p>
+    <button id="tvLinkBtn" class="btn-office hidden">${icon('tv')}${t('JUGAR EN LA TELE')}</button>
+    <dialog id="tvLink" data-title="${t('Conectar pantalla')}" class="pointer-events-auto m-auto w-full max-w-sm mail-window p-5 backdrop:bg-black/70">
+      <p class="mb-1 text-xl font-semibold text-slate-900">${icon('tv')}${t('JUGAR EN LA TELE')}</p>
+      <p class="mb-3 font-sans text-sm text-slate-600">${t('Abre la app en tu tele y escribe aquí el código de 5 letras que muestra en la pantalla de inicio.')}</p>
       <form id="tvLinkForm" class="flex gap-2 font-sans">
-        <input id="tvLinkCode" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="${t('Código de la tele')}" class="w-32 rounded-lg border-2 border-neutral-600 bg-neutral-800 px-3 py-2 text-center text-xl tracking-widest text-white uppercase select-text" />
-        <button class="font-gta cursor-pointer rounded bg-yellow-300 px-4 py-2 text-xl text-black">${t('ENVIAR')}</button>
+        <input id="tvLinkCode" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="${t('Código de la tele')}" class="w-32 field text-center text-xl tracking-widest  uppercase select-text" />
+        <button class="btn-office btn-office-primary">${t('ENVIAR')}</button>
       </form>
-      <p id="tvLinkStatus" class="mt-2 min-h-5 font-sans text-sm text-neutral-300"></p>
+      <p id="tvLinkStatus" class="mt-2 min-h-5 font-sans text-sm text-slate-600"></p>
       <form method="dialog" class="mt-3 text-right">
-        <button class="font-gta cursor-pointer rounded bg-neutral-700 px-4 py-1 text-lg text-white">${t('CERRAR')}</button>
+        <button class="btn-office">${t('CERRAR')}</button>
       </form>
     </dialog>
     <div class="flex flex-wrap items-center justify-center gap-2">
-      <input id="nick" maxlength="12" autocomplete="nickname" placeholder="${t('Tu apodo para el tablón')}" class="rounded-lg border-2 border-neutral-600 bg-neutral-900 px-3 py-2 font-sans text-base text-white select-text" />
-      <button id="boardBtn" class="ink cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${icon('trophy')}${t('TABLÓN')}</button>
+      <input id="nick" maxlength="12" autocomplete="nickname" placeholder="${t('Tu apodo para el tablón')}" class="field font-sans text-base select-text" />
+      <button id="boardBtn" class="btn-office">${icon('trophy')}${t('TABLÓN')}</button>
     </div>
     <p id="nickStatus" class="min-h-5 font-sans text-sm text-neutral-300"></p>
-    <dialog id="board" class="pointer-events-auto m-auto w-full max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 text-white backdrop:bg-black/70">
-      <p class="mb-3 text-3xl text-yellow-300">TOP 10</p>
+    <dialog id="board" data-title="${t('Empleados del mes')}" class="pointer-events-auto m-auto w-full max-w-sm mail-window p-5 backdrop:bg-black/70">
+      <p class="mb-3 text-xl font-semibold text-slate-900">TOP 10</p>
       <ol id="boardList" class="space-y-1 font-sans text-base"></ol>
-      <p id="boardMe" class="mt-3 text-lg text-emerald-400"></p>
+      <p id="boardMe" class="mt-3 text-lg text-emerald-700"></p>
       <form method="dialog" class="mt-4 text-right">
-        <button class="cursor-pointer rounded bg-yellow-300 px-4 py-1 text-lg text-black">${t('CERRAR')}</button>
+        <button class="btn-office">${t('CERRAR')}</button>
       </form>
     </dialog>
-    <button id="installBtn" class="ink hidden cursor-pointer rounded-lg border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-lg">${t('＋ AÑADIR A PANTALLA DE INICIO')}</button>
-    <dialog id="installHelp" class="pointer-events-auto m-auto max-w-sm rounded-xl border-2 border-yellow-300 bg-neutral-900 p-5 font-sans text-white backdrop:bg-black/70">
-      <p class="font-gta mb-3 text-2xl text-yellow-300">${t('Añadir a pantalla de inicio')}</p>
+    <button id="installBtn" class="btn-office hidden">${t('＋ AÑADIR A PANTALLA DE INICIO')}</button>
+    <dialog id="installHelp" data-title="${t('Instrucciones de instalación')}" class="pointer-events-auto m-auto max-w-sm mail-window p-5 font-sans backdrop:bg-black/70">
+      <p class="mb-3 text-xl font-semibold text-slate-900">${t('Añadir a pantalla de inicio')}</p>
       <ol class="list-decimal space-y-2 pl-5 text-base">
         <li>${t('Toca el botón <b>Compartir</b> del navegador (cuadro con flecha hacia arriba).')}</li>
         <li>${t('Elige <b>Añadir a pantalla de inicio</b>.')}</li>
         <li>${t('Abre el juego desde el icono nuevo: pantalla completa y sin zoom.')}</li>
       </ol>
       <form method="dialog" class="mt-4 text-right">
-        <button class="font-gta cursor-pointer rounded bg-yellow-300 px-4 py-1 text-lg text-black">${t('LISTO')}</button>
+        <button class="btn-office">${t('LISTO')}</button>
       </form>
     </dialog>
     <div class="flex w-full max-w-6xl items-stretch gap-2">
-      <button id="rosterPrev" aria-label="${t('Anteriores')}" class="font-gta pointer-events-auto cursor-pointer self-center rounded-lg border-2 border-neutral-600 bg-neutral-900/90 px-3 py-6 text-3xl text-yellow-300 hover:border-yellow-300">‹</button>
+      <button id="rosterPrev" aria-label="${t('Anteriores')}" class="btn-office pointer-events-auto self-center px-3 py-6 text-3xl">‹</button>
       <div id="roster" class="${TV ? 'grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3' : 'flex min-w-0 flex-1 gap-3'}"></div>
-      <button id="rosterNext" aria-label="${t('Siguientes')}" class="font-gta pointer-events-auto cursor-pointer self-center rounded-lg border-2 border-neutral-600 bg-neutral-900/90 px-3 py-6 text-3xl text-yellow-300 hover:border-yellow-300">›</button>
+      <button id="rosterNext" aria-label="${t('Siguientes')}" class="btn-office pointer-events-auto self-center px-3 py-6 text-3xl">›</button>
     </div>
     <p class="ink text-center text-base text-neutral-300 md:text-lg">${pick('Palanca: moverse · mantén ROBAR · toca la habilidad para usarla', 'Flechas: moverse · mantén OK: robar · PLAY: habilidad · Atrás: menú', 'WASD / flechas: moverse · mantén E: robar · Q: habilidad · Esc: menú')}</p>
     <footer class="mt-4 flex w-full max-w-6xl flex-col items-center gap-3 border-t-2 border-neutral-700 pt-5 pb-6 text-center font-sans text-sm text-neutral-400">
-      <a href="https://www.instagram.com/mrmonomalo/" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 rounded-full border-2 border-neutral-600 bg-neutral-800 px-4 py-2 text-base font-bold text-white hover:border-yellow-300">
+      <a href="https://www.instagram.com/mrmonomalo/" target="_blank" rel="noopener noreferrer" class="btn-office">
         <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
         ${t('Creado por @mrmonomalo')}
       </a>
-      <a href="/tv/" class="rounded-full border-2 border-neutral-600 bg-neutral-800 hover:border-yellow-300 px-4 py-2 text-base font-bold text-white hover:brightness-110">${icon('tv')}${t('Descargar para Android TV')}</a>
+      <a href="/tv/" class="btn-office">${icon('tv')}${t('Descargar para Android TV')}</a>
       <p>${t('Sígueme en Instagram para ver los próximos personajes.')}</p>
       <p class="text-xs text-neutral-500">
         ${t('Código abierto en')} <a href="https://github.com/hugotorreslinares/nine-to-thief" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline hover:text-sky-200">GitHub</a>
@@ -1274,6 +1291,10 @@ const dom = {
   banner: el<HTMLDivElement>('#banner'),
   mugshot: el<HTMLDivElement>('#mugshot'),
   bannerTitle: el<HTMLDivElement>('#bannerTitle'),
+  memoTo: el<HTMLElement>('#memoTo'),
+  memoFrom: el<HTMLElement>('#memoFrom'),
+  memoDate: el<HTMLElement>('#memoDate'),
+  memoSubject: el<HTMLElement>('#memoSubject'),
   bannerText: el<HTMLDivElement>('#bannerText'),
   bannerHint: el<HTMLDivElement>('#bannerHint'),
   mission: el<HTMLDivElement>('#mission'),
@@ -1353,25 +1374,25 @@ function renderMenu(): void {
   const own = account ? CHARACTERS.find((c) => c.id === progress.char) ?? CHARACTERS.find((c) => c.hero) : undefined
   // Datos estáticos propios: no hay entrada de usuario en este HTML.
   dom.roster.innerHTML = rosterCards(own).map((c) => TV ? `
-  <button data-id="${c.id}" class="flex cursor-pointer items-center gap-4 rounded-lg border-2 ${isThief(c) ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-2 text-left hover:border-yellow-300 hover:bg-neutral-800">
-    <img src="${portraitSrc(c)}" alt="${c.name}" class="size-20 shrink-0 rounded-lg object-cover object-top md:size-28" />
+  <button data-id="${c.id}" data-tab="${t('EXPEDIENTE CONFIDENCIAL')}" class="dossier flex cursor-pointer items-center gap-4 p-3 text-left">
+    <img src="${portraitSrc(c)}" alt="${c.name}" class="dossier-photo size-20 shrink-0 object-cover object-top md:size-28" />
     <span class="flex flex-col">
-      <span class="text-3xl text-yellow-300">${c.name}</span>
-      <span class="text-xl text-sky-300">${t(c.ability.name)}</span>
-      <span class="font-sans text-sm text-neutral-200 md:text-base">${t(c.ability.text)}</span>
+      <span class="font-type text-3xl text-slate-900">${c.name}</span>
+      <span class="text-xl font-semibold text-blue-800">${t(c.ability.name)}</span>
+      <span class="text-sm text-slate-700 md:text-base">${t(c.ability.text)}</span>
     </span>
     ${pickTag(c.id)}
   </button>` : `
-  <button data-id="${c.id}" class="flex min-w-0 flex-1 cursor-pointer flex-col gap-3 rounded-lg border-2 ${isThief(c) ? 'border-yellow-300' : 'border-neutral-700'} bg-neutral-900/90 p-3 text-left hover:border-yellow-300 hover:bg-neutral-800">
+  <button data-id="${c.id}" data-tab="${t('EXPEDIENTE CONFIDENCIAL')}" class="dossier flex min-w-0 flex-1 cursor-pointer flex-col gap-3 p-3 text-left">
     <span class="flex items-center gap-4">
-      <img src="${portraitSrc(c)}" alt="${c.name}" class="size-24 shrink-0 rounded-lg object-cover object-top md:size-32" />
+      <img src="${portraitSrc(c)}" alt="${c.name}" class="dossier-photo size-24 shrink-0 object-cover object-top md:size-32" />
       <span class="flex flex-col">
-        <span class="text-3xl text-yellow-300">${c.name}</span>
-        <span class="text-xl text-sky-300">${t(c.ability.name)}</span>
-        <span class="font-sans text-sm text-neutral-200 md:text-base">${t(c.ability.text)}</span>
+        <span class="font-type text-3xl text-slate-900">${c.name}</span>
+        <span class="text-xl font-semibold text-blue-800">${t(c.ability.name)}</span>
+        <span class="text-sm text-slate-700 md:text-base">${t(c.ability.text)}</span>
       </span>
     </span>
-    ${STORIES[c.id] ? `<span class="font-sans text-sm text-neutral-300 italic md:text-base">“${t(STORIES[c.id]?.es ?? '')}”</span>` : ''}
+    ${STORIES[c.id] ? `<span class="font-type text-sm text-slate-600 md:text-base">“${t(STORIES[c.id]?.es ?? '')}”</span>` : ''}
     ${pickTag(c.id)}
   </button>`).join('')
   const several = !own
@@ -1414,7 +1435,13 @@ function beginGame(chosen: Character): void {
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 function notify(text: string): void {
-  dom.notice.textContent = text
+  const from = document.createElement('div')
+  from.className = 'text-[11px] font-semibold tracking-wide text-blue-700 uppercase'
+  from.textContent = t('Correo nuevo · Recursos Humanos')
+  const body = document.createElement('div')
+  body.className = 'font-type text-base md:text-xl'
+  body.textContent = text
+  dom.notice.replaceChildren(from, body)
   dom.notice.classList.remove('hidden')
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => dom.notice.classList.add('hidden'), 5000)
@@ -1757,7 +1784,14 @@ dom.throwBtn.addEventListener('click', () => throwDecoy())
 dom.langBtn.addEventListener('click', () => setLang(lang === 'es' ? 'en' : 'es'))
 document.documentElement.lang = lang
 
-function showBanner(title: string, color: string, text: string, hint: string): void {
+interface Memo {
+  readonly to: string
+  readonly from: string
+  readonly subject: string
+}
+
+/** Muestra el cartel de fin de nivel como un memorando con su sello (verde: aprobado, rojo: despedido). */
+function showBanner(title: string, kind: 'win' | 'lose', text: string, hint: string, memo: Memo): void {
   stopStealing()
   shot = undefined
   dom.mugshot.classList.add('hidden')
@@ -1765,7 +1799,11 @@ function showBanner(title: string, color: string, text: string, hint: string): v
   dom.shareBtn.textContent = t('COMPARTIR')
   dom.shareBtn.classList.toggle('hidden', bestLevel === 0)
   dom.bannerTitle.textContent = title
-  dom.bannerTitle.className = `text-5xl md:text-8xl ${color}`
+  dom.bannerTitle.className = `stamp text-4xl md:text-6xl stamp-${kind}${LITE ? '' : ' stamp-in'}`
+  dom.memoTo.textContent = memo.to
+  dom.memoFrom.textContent = memo.from
+  dom.memoDate.textContent = new Date().toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' })
+  dom.memoSubject.textContent = memo.subject
   dom.bannerText.textContent = text
   dom.bannerHint.textContent = hint
   dom.banner.classList.replace('hidden', 'flex')
@@ -1901,7 +1939,11 @@ function bust(reason: string, captured: boolean, culprit: Player = player): void
     }
     dom.stars.textContent = starsText()
   }
-  showBanner('BUSTED', 'text-red-500', text, pick('Toca para reintentar', 'OK: reintentar · Atrás: cambiar de personaje', 'ENTER: reintentar · ESC: cambiar de personaje'))
+  showBanner('BUSTED', 'lose', text, pick('Toca para reintentar', 'OK: reintentar · Atrás: cambiar de personaje', 'ENTER: reintentar · ESC: cambiar de personaje'), {
+    to: culprit.char.name,
+    from: t('Recursos Humanos'),
+    subject: captured ? t('Aviso disciplinario') : t('Fin del turno'),
+  })
   if (!captured) return
   // Datos estáticos propios y un número: no hay entrada de usuario en este HTML.
   const photo = mugshotHtml(culprit.char, progress.captures)
@@ -1928,10 +1970,20 @@ function win(): void {
   dom.shareBtn.classList.remove('hidden')
   const more = pick('Toca para seguir', 'OK: siguiente nivel', 'ENTER: siguiente nivel')
   const back = pick('Toca para volver al menú', 'OK: volver al menú', 'ENTER: volver al menú')
-  if (!finished()) showBanner('MISSION PASSED!', 'text-yellow-300', t('Nivel {level} superado con {s} s de sobra', { level, s: spare }), more)
-  else showBanner(t('OFICINA VACÍA'), 'text-yellow-300', t('Te lo robaste todo. No queda nada.'), back)
-  // Título que entra con rebote y una segunda lluvia de confeti mientras se lee.
-  if (!LITE) dom.bannerTitle.classList.add('pop-in')
+  if (!finished()) {
+    showBanner('MISSION PASSED', 'win', t('Nivel {level} superado con {s} s de sobra', { level, s: spare }), more, {
+      to: t('Gerencia General'),
+      from: player.char.name,
+      subject: t('Informe: nivel {level} completado', { level }),
+    })
+  } else {
+    showBanner(t('OFICINA VACÍA'), 'win', t('Te lo robaste todo. No queda nada.'), back, {
+      to: t('Gerencia General'),
+      from: player.char.name,
+      subject: t('Informe final: oficina vaciada'),
+    })
+  }
+  // Una segunda lluvia de confeti mientras se lee el memorando.
   setTimeout(() => {
     if (!LITE && phase === 'won') burstConfetti(fxPoint.set(player.x, 0, player.z))
   }, 600)
