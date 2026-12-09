@@ -53,7 +53,7 @@ export const STORIES: Readonly<Record<string, { readonly es: string; readonly en
     en: 'She has the face of someone who never broke a plate, so nobody suspects her. Not even when the plate is gone.',
   },
   nacho: {
-    es: 'Sus estornudos se oyen en tres pisos. Cuando suena el ¡ACHÚ!, la oficina entera se queda congelada esperando el segundo.',
+    es: 'Sus estornudos se oyen en tres pisos. Cuando suena el ¡ACHÚ!,es como si alguen prendiera una motosierra. la oficina entera se queda congelada esperando la muerte.',
     en: 'His sneezes can be heard three floors away. When the ACHOO rings out, the whole office freezes waiting for the second one.',
   },
   rita: {
