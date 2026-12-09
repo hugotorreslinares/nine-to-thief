@@ -20,7 +20,10 @@ export type DuelMessage =
   | { readonly t: 'ready'; readonly char: string | null }
   | { readonly t: 'pos'; readonly x: number; readonly z: number; readonly dir: number }
   | { readonly t: 'took'; readonly index: number; readonly at: number }
-  | { readonly t: 'end'; readonly items: number; readonly secs: number }
+  | { readonly t: 'end'; readonly items: number; readonly secs: number; readonly cause: DuelCause }
+
+/** Por qué terminó una partida: se acabó el tiempo, no quedaba nada que robar, o lo vieron. */
+export type DuelCause = 'time' | 'done' | 'caught'
 
 export type DuelStatus = 'connecting' | 'waiting' | 'connected' | 'lost'
 
@@ -72,7 +75,9 @@ export function parseDuelMessage(data: unknown): DuelMessage | undefined {
     case 'took':
       return Number.isInteger(m.index) && num(m.at) ? { t: 'took', index: m.index as number, at: m.at } : undefined
     case 'end':
-      return Number.isInteger(m.items) && num(m.secs) ? { t: 'end', items: m.items as number, secs: m.secs } : undefined
+      return Number.isInteger(m.items) && num(m.secs) && (m.cause === 'time' || m.cause === 'done' || m.cause === 'caught')
+        ? { t: 'end', items: m.items as number, secs: m.secs, cause: m.cause }
+        : undefined
     default:
       return undefined
   }

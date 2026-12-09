@@ -25,7 +25,7 @@ import { openCreator } from './creator.ts'
 import { mugshotCaption, mugshotHtml, mugshotSrc, posterHtml } from './poster.ts'
 import qrcode from 'qrcode-generator'
 import { Remote, type RemoteStatus } from './remote.ts'
-import { Duel, compareResults, isDuelCode, seeded, type DuelConfig, type DuelMessage, type DuelMode, type DuelResult, type DuelStatus } from './duel.ts'
+import { Duel, compareResults, isDuelCode, seeded, type DuelConfig, type DuelCause, type DuelMessage, type DuelMode, type DuelResult, type DuelStatus } from './duel.ts'
 import { sendToy } from './toyLink.ts'
 import { surface, type Surface } from './surface.ts'
 import { addOffice, addPlant, tickDust } from './props.ts'
@@ -1971,7 +1971,7 @@ function startLevel(): void {
 
 /** `captured`: lo vio un vigilante. Suma una estrella; a la quinta se pierde un nivel. */
 function bust(reason: string, captured: boolean, culprit: Player = player): void {
-  if (duel) return finishDuelRun(reason)
+  if (duel) return finishDuelRun('caught', reason)
   phase = 'busted'
   if (captured && !LITE) shakeT = SHAKE_SECONDS
   track('level_lose', { level })
@@ -2068,6 +2068,8 @@ interface DuelState {
   opp: { x: number; z: number; dir: number } | undefined
   shown: { x: number; z: number; dir: number } | undefined
   sentAt: number
+  /** Hora (performance.now) en que se acaba el tiempo, aunque esta pestaña no pinte cuadros. */
+  deadline: number
   saved: { readonly progress: Progress; readonly counts: readonly number[] } | undefined
 }
 
@@ -2080,7 +2082,7 @@ const elapsed = (): number => LEVEL_SECONDS - timeLeft
 const duelUrl = (code: string): string => `${location.origin}/?duelo=${code}`
 
 function openDuel(link: Duel, cfg: DuelConfig | undefined): void {
-  duel = { link, status: 'connecting', cfg, myChar: undefined, oppChar: undefined, started: false, mine: 0, theirs: 0, lastMine: NO_TIME, tookAt: new Map(), myEnd: undefined, oppEnd: undefined, opp: undefined, shown: undefined, sentAt: 0, saved: undefined }
+  duel = { link, status: 'connecting', cfg, myChar: undefined, oppChar: undefined, started: false, mine: 0, theirs: 0, lastMine: NO_TIME, tookAt: new Map(), myEnd: undefined, oppEnd: undefined, opp: undefined, shown: undefined, sentAt: 0, deadline: Infinity, saved: undefined }
   renderDuelNote()
 }
 
@@ -2160,6 +2162,8 @@ function onDuelMessage(msg: DuelMessage): void {
       return oppTook(msg.index, msg.at)
     case 'end':
       d.oppEnd = { items: msg.items, secs: msg.secs }
+      // En versus se juega la misma oficina: si el rival agotó el tiempo o se llevó el último objeto, la partida acaba para los dos.
+      if (d.cfg?.mode === 'versus' && msg.cause !== 'caught') finishDuelRun(msg.cause)
       return settleDuel()
   }
 }
@@ -2188,9 +2192,15 @@ function maybeStartDuel(): void {
   player.char = d.myChar
   duelWait = DUEL_COUNTDOWN
   lastCount = 0
+  d.deadline = performance.now() + (DUEL_COUNTDOWN + LEVEL_SECONDS + 1) * 1000
   dom.poster.classList.add('hidden')
   startLevel()
 }
+
+// Reloj de pared: una pestaña oculta no recibe cuadros y su cuenta atrás se congelaría mientras el rival sigue jugando.
+setInterval(() => {
+  if (duel?.started && !duel.myEnd && performance.now() > duel.deadline) finishDuelRun('time')
+}, 500)
 
 function countDown(dt: number): void {
   duelWait -= dt
@@ -2245,7 +2255,7 @@ function oppTook(index: number, at: number): void {
     burstSparks(item.mesh.getWorldPosition(fxPoint))
     item.marker.visible = false
     items = items.filter((i) => i !== item)
-    if (items.length === 0 && phase === 'playing') finishDuelRun()
+    if (items.length === 0 && phase === 'playing') finishDuelRun('done')
     return
   }
   const mine = d.tookAt.get(index)
@@ -2256,13 +2266,13 @@ function oppTook(index: number, at: number): void {
 }
 
 /** Mi partida terminó: se acabó el tiempo, no queda nada que robar o me vieron. */
-function finishDuelRun(reason?: string): void {
+function finishDuelRun(cause: DuelCause, reason?: string): void {
   const d = duel
   if (!d || d.myEnd) return
   phase = 'won' // detiene la simulación; el desenlace lo pinta settleDuel
   stopStealing()
   d.myEnd = { items: d.mine, secs: d.mine > 0 ? d.lastMine : NO_TIME }
-  d.link.send({ t: 'end', items: d.myEnd.items, secs: d.myEnd.secs })
+  d.link.send({ t: 'end', items: d.myEnd.items, secs: d.myEnd.secs, cause })
   if (reason) {
     sfx.alarm()
     notify(reason)
@@ -3178,11 +3188,11 @@ function update(dt: number): void {
     sfx.pick()
     if (duel) {
       duelTook(target)
-      if (items.length === 0) return finishDuelRun()
+      if (items.length === 0) return finishDuelRun('done')
     } else if (completeItem(target)) return win()
   }
   if (updateThieves(dt)) return win()
-  if (timeLeft <= 0) return duel ? finishDuelRun() : bust(t('Se acabó el tiempo'), false)
+  if (timeLeft <= 0) return duel ? finishDuelRun('time') : bust(t('Se acabó el tiempo'), false)
 
   headInfo = plans.map(({ p, target, grabbing }) => ({ p, target, grabbing }))
 }
