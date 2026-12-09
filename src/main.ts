@@ -2306,11 +2306,25 @@ dom.duelForm.addEventListener('submit', (e) => {
   dom.duelForm.classList.add('hidden')
   dom.duelShare.classList.replace('hidden', 'flex')
 })
+/** Copia con la API moderna y, si el navegador la niega, con el método clásico sobre el campo seleccionado. */
+async function copyDuelLink(): Promise<boolean> {
+  const field = dom.duelUrl
+  field.focus()
+  field.select()
+  field.setSelectionRange(0, field.value.length)
+  try {
+    await navigator.clipboard.writeText(field.value)
+    return true
+  } catch {
+    return document.execCommand('copy')
+  }
+}
 dom.duelCopy.addEventListener('click', () => {
-  navigator.clipboard.writeText(dom.duelUrl.value).then(
-    () => notify(t('Enlace copiado')),
-    () => dom.duelUrl.select(),
-  )
+  void copyDuelLink().then((ok) => {
+    // El aviso general queda tapado por el diálogo modal: el resultado se muestra en el propio botón.
+    dom.duelCopy.textContent = ok ? t('¡COPIADO!') : t('COPIA A MANO')
+    setTimeout(() => (dom.duelCopy.textContent = t('COPIAR ENLACE')), 2000)
+  })
 })
 dom.duelSend.addEventListener('click', () => {
   const url = dom.duelUrl.value
