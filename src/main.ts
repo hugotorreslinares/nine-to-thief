@@ -25,6 +25,7 @@ import { openCreator } from './creator.ts'
 import { mugshotCaption, mugshotHtml, mugshotSrc, posterHtml } from './poster.ts'
 import qrcode from 'qrcode-generator'
 import { Remote, type RemoteStatus } from './remote.ts'
+import { VERSION } from './version.ts'
 import { Duel, compareResults, isDuelCode, seeded, type DuelConfig, type DuelCause, type DuelMessage, type DuelMode, type DuelResult, type DuelStatus } from './duel.ts'
 import { sendToy } from './toyLink.ts'
 import { surface, type Surface } from './surface.ts'
@@ -1261,6 +1262,7 @@ ui.innerHTML = `
       <p class="text-xs text-neutral-500">
         ${t('Código abierto en')} <a href="https://github.com/hugotorreslinares/nine-to-thief" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline hover:text-sky-200">GitHub</a>
         · ${t('Todos los personajes y situaciones son ficticios.')}
+        · <span class="font-mono">${VERSION}</span>
       </p>
     </footer>
   </div>`

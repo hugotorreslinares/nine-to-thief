@@ -1,6 +1,7 @@
 import type { Character } from './data.ts'
 import { PIXEL, TV } from './device.ts'
 import { t } from './i18n.ts'
+import { VERSION } from './version.ts'
 
 /** Ruta de la foto de fichaje (generada con IA, ver scripts/mugshots.ts) y texto de su pie. */
 export const mugshotSrc = (c: Character): string => c.portrait ?? `/mugshots/${c.id}.jpg`
@@ -37,5 +38,6 @@ export function posterHtml(): string {
         <button id="playPixel" class="pointer-events-auto cursor-pointer rounded-lg border-[3px] border-black bg-sky-300 px-[1.2em] py-[0.5em] text-black transition hover:bg-sky-200">${t(PIXEL ? 'VERSIÓN NORMAL' : 'VERSIÓN PIXEL')}</button>
       </div>`
       }
-    </div>`
+    </div>
+    <span class="absolute right-2 bottom-1 font-mono text-xs text-white/80 [text-shadow:0_1px_2px_black]">${VERSION}</span>`
 }

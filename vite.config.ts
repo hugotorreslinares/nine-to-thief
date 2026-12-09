@@ -1,5 +1,17 @@
 import tailwindcss from '@tailwindcss/vite'
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
+
+/** Versión de package.json y commit corto, para mostrarlos en el juego. Sin git (por ejemplo en CI) queda solo la versión. */
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
+const commit = ((): string => {
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return ''
+  }
+})()
 
 /**
  * Sirve api/*.ts en `npm run dev`, igual que Vercel en producción. No lee .env.local: sin
@@ -34,6 +46,7 @@ const devApi: Plugin = {
 
 export default defineConfig({
   plugins: [tailwindcss(), devApi],
+  define: { __APP_VERSION__: JSON.stringify(version), __APP_COMMIT__: JSON.stringify(commit) },
   // /en es la misma app con metadatos en inglés para compartir; /pad.html es el celular usado como mando de la tele.
   // es2022: el juego espera a cargar el modelo del protagonista antes de arrancar (await al nivel del módulo).
   build: { target: 'es2022', rolldownOptions: { input: { main: 'index.html', en: 'en/index.html', pad: 'pad.html', tv: 'tv/index.html' } } },
