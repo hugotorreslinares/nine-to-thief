@@ -73,7 +73,7 @@ export const STORIES: Readonly<Record<string, { readonly es: string; readonly en
     en: 'Nobody knows when he came in or how he got a rifle up to the 9th floor. He says he is just passing through. The guards swear they sometimes see a little red dot on the wall.',
   },
   ivan: {
-    es: 'Ensaya canciones en la oficina "bajito" y se oye en toda la planta. Su gran sueño: cantar en el cumpleaños de alguien sin que lo callen.',
+    es: 'Ensaya canciones en la oficina "bajito" y se oye en toda la planta. Su gran sueño: cantar en el cumpleaños de Alvarito sin que lo callen.',
     en: 'He rehearses songs at the office "quietly" and the whole floor hears. His big dream: singing at somebody\'s birthday without being shushed.',
   },
 }
