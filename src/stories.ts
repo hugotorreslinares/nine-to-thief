@@ -9,7 +9,7 @@ export const STORIES: Readonly<Record<string, { readonly es: string; readonly en
     en: 'Thirty years at the company, nine managers and three office moves survived. She calls emergency meetings that could have been an email, and nobody dares to skip them.',
   },
   marco: {
-    es: 'Su sangre es 70 % café. Si lo ves quieto es que se le acabó la taza; si lo ves correr, es que acaba de llenarla.',
+    es: 'Su sangre es 70 % coca. Si lo ves quieto es que se le acabó la dosis; si lo ves correr, es que acaba de llenarla.',
     en: 'His blood is 70% coffee. If you see him standing still, his cup is empty; if you see him sprinting, he just refilled it.',
   },
   teo: {
@@ -65,8 +65,8 @@ export const STORIES: Readonly<Record<string, { readonly es: string; readonly en
     en: 'He only transforms on a full moon, but the office has been suspicious for months. He claims to be vegetarian. The empty cubicles at every month end say otherwise.',
   },
   benjamin: {
-    es: 'Su discurso de bienvenida convenció a toda la oficina de que robar el papel higiénico es "trabajo en equipo". Nadie recuerda quién lo contrató, y nadie se atreve a preguntar.',
-    en: 'His welcome speech convinced the whole office that stealing the toilet paper is "teamwork". Nobody remembers who hired him, and nobody dares to ask.',
+    es: 'Su discurso de bienvenida convenció a toda la oficina de que robar el papel higiénico es "Derecho divino". Nadie recuerda quién lo contrató, y nadie se atreve a cuestionar.',
+    en: 'His welcome speech convinced the whole office that the toilet paper is "promised assets". Nobody remembers who hired him, and nobody dares to ask.',
   },
   rex: {
     es: 'Nadie sabe cuándo entró ni cómo subió el fusil al piso 9. Dice que solo está de paso. Los vigilantes juran que a veces ven un puntito rojo en la pared.',
