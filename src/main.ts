@@ -1864,7 +1864,7 @@ function startLevel(): void {
   decoys = 0
   decoyT = 0
   decoyMesh.visible = false
-  eventAt = level >= EVENT_FROM_LEVEL ? 12 + Math.random() * 30 : Infinity
+  eventTimes = eventSchedule(level)
   const plays = (c: Character): boolean => crew.some((p) => p.char === c)
 
   const patrollers = PATROL_ORDER.filter((id) => !crew.some((p) => p.char.id === id)).slice(0, cfg.patrols)
@@ -2581,10 +2581,15 @@ function throwDecoy(thrower: Player = player): void {
   tone(220, 0, 0.12, 'triangle', 0.12)
 }
 
-// Eventos: una vez por nivel (desde el 3) pasa algo en la oficina.
-const EVENT_FROM_LEVEL = 3
+// Eventos: pasan cosas en la oficina durante el nivel. Uno desde el nivel 2, dos desde el 4.
+const EVENT_FROM_LEVEL = 2
 const MEETING_SECONDS = 12
-let eventAt = Infinity
+type OfficeEvent = 'meeting' | 'blackout' | 'coffee' | 'audit'
+const EVENTS: readonly OfficeEvent[] = ['meeting', 'blackout', 'coffee', 'audit']
+const COOLER_SPOT: Pt = { x: 17.7, z: 8.2 }
+/** Segundos transcurridos a los que salta cada evento pendiente, en orden. */
+let eventTimes: number[] = []
+let lastEvent: OfficeEvent | undefined
 let meetingEnd = 0
 let inMeeting: Npc[] = []
 /** Vigilantes que ya ven a alguien: el aviso suena al empezar a verlo, no en cada cuadro. */
@@ -2602,24 +2607,52 @@ function endMeeting(): void {
   inMeeting = []
 }
 
+/** Un evento cada ~25 s, sin pasar de los 50 s: así nunca coinciden dos. */
+function eventSchedule(n: number): number[] {
+  if (n < EVENT_FROM_LEVEL) return []
+  const count = n >= 4 ? 2 : 1
+  return Array.from({ length: count }, (_, i) => 10 + i * 25 + Math.random() * 12)
+}
+
+function startEvent(kind: OfficeEvent): boolean {
+  switch (kind) {
+    case 'meeting':
+      inMeeting = npcs.filter((n) => !n.route).slice(0, Math.floor(npcs.length / 2))
+      if (inMeeting.length === 0) return false
+      for (const n of inMeeting) {
+        n.fig.visible = false
+        n.cone.visible = false
+      }
+      npcs = npcs.filter((n) => !inMeeting.includes(n))
+      meetingEnd = clock + MEETING_SECONDS
+      notify(t('Reunión: varios se fueron a la sala. Aprovecha'))
+      return true
+    case 'blackout':
+      for (const n of npcs) Object.assign(n, { blindT: 8, blindK: 0.35 })
+      notify(t('Apagón: casi no ven. Aprovecha'))
+      return true
+    case 'coffee':
+      for (const n of npcs) Object.assign(n, { lure: COOLER_SPOT, lureT: 8 })
+      notify(t('Café gratis: todos miran al dispensador. Aprovecha'))
+      return true
+    case 'audit':
+      for (const n of npcs) Object.assign(n, { blindT: 9, blindK: 1.5 })
+      notify(t('Auditoría: ven más lejos. Cuidado'))
+      return true
+  }
+}
+
 function runEvent(): void {
   if (inMeeting.length > 0 && clock >= meetingEnd) endMeeting()
-  if (LEVEL_SECONDS - timeLeft < eventAt) return
-  eventAt = Infinity
-  if (Math.random() < 0.5) {
-    inMeeting = npcs.filter((n) => !n.route).slice(0, Math.floor(npcs.length / 2))
-    if (inMeeting.length === 0) return
-    for (const n of inMeeting) {
-      n.fig.visible = false
-      n.cone.visible = false
-    }
-    npcs = npcs.filter((n) => !inMeeting.includes(n))
-    meetingEnd = clock + MEETING_SECONDS
-    notify(t('Reunión: varios se fueron a la sala. Aprovecha'))
-  } else {
-    for (const n of npcs) Object.assign(n, { blindT: 8, blindK: 0.35 })
-    notify(t('Apagón: casi no ven. Aprovecha'))
-  }
+  const next = eventTimes[0]
+  if (next === undefined || LEVEL_SECONDS - timeLeft < next) return
+  eventTimes = eventTimes.slice(1)
+  // No repite el anterior; si el elegido no se puede dar (nadie para la reunión) pasa de turno.
+  const pool = EVENTS.filter((e) => e !== lastEvent)
+  const kind = pool[Math.floor(Math.random() * pool.length)]
+  if (!kind || !startEvent(kind)) return
+  lastEvent = kind
+  sfx.spot()
 }
 
 function update(dt: number): void {

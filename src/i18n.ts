@@ -222,6 +222,8 @@ export const EN: Readonly<Record<string, string>> = {
   'pruébalo de a dos': 'try it with two players',
   'LANZAR': 'THROW',
   'Reunión: varios se fueron a la sala. Aprovecha': 'Meeting: several people left for the meeting room. Make your move',
+  'Café gratis: todos miran al dispensador. Aprovecha': 'Free coffee: everyone is looking at the water cooler. Make your move',
+  'Auditoría: ven más lejos. Cuidado': 'Audit: they see farther. Careful',
   'Apagón: casi no ven. Aprovecha': 'Blackout: they can barely see. Make your move',
   'SIN SONIDO': 'MUTED',
   'SONIDO': 'SOUND',
