@@ -8,6 +8,7 @@ import packageIcon from 'lucide-static/icons/package.svg?raw'
 import save from 'lucide-static/icons/save.svg?raw'
 import search from 'lucide-static/icons/search.svg?raw'
 import shoppingCart from 'lucide-static/icons/shopping-cart.svg?raw'
+import swords from 'lucide-static/icons/swords.svg?raw'
 import target from 'lucide-static/icons/target.svg?raw'
 import trophy from 'lucide-static/icons/trophy.svg?raw'
 import tv from 'lucide-static/icons/tv.svg?raw'
@@ -27,6 +28,7 @@ const ICONS = {
   save,
   search,
   'shopping-cart': shoppingCart,
+  swords,
   target,
   trophy,
   tv,

@@ -25,6 +25,7 @@ import { openCreator } from './creator.ts'
 import { mugshotCaption, mugshotHtml, mugshotSrc, posterHtml } from './poster.ts'
 import qrcode from 'qrcode-generator'
 import { Remote, type RemoteStatus } from './remote.ts'
+import { Duel, compareResults, isDuelCode, seeded, type DuelConfig, type DuelMessage, type DuelMode, type DuelResult, type DuelStatus } from './duel.ts'
 import { sendToy } from './toyLink.ts'
 import { surface, type Surface } from './surface.ts'
 import { addOffice, addPlant, tickDust } from './props.ts'
@@ -640,8 +641,8 @@ function buildItem(o: OfficeObject, extra = false): Item {
 const objects: readonly Item[] = OBJECTS.map((o) => buildItem(o))
 
 /** Cambia de sitio los objetos: los mismos y con los mismos índices (lo que guarda el servidor), pero en otros escritorios. */
-function relayout(): void {
-  const next = randomLayout()
+function relayout(rand?: () => number): void {
+  const next = randomLayout(rand)
   for (const item of objects) {
     const spot = next.find((o) => o.level === item.level && o.index === item.index)
     if (spot) Object.assign(item, { x: spot.x, y: spot.y, z: spot.z, turn: spot.turn })
@@ -1156,13 +1157,46 @@ ui.innerHTML = `
     <p id="account" class="ink text-center text-lg text-emerald-400 md:text-2xl"></p>
     <p id="clears" class="ink hidden text-center text-base text-sky-300 md:text-xl"></p>
     <p id="challenge" class="ink hidden text-center text-lg text-pink-400 md:text-2xl"></p>
+    <div id="duelNote" class="paper hidden max-w-xl items-center gap-3 rounded px-4 py-2 text-left">
+      <p id="duelNoteText" class="min-w-0 flex-1 text-base"></p>
+      <button id="duelCancel" class="btn-office">${t('CANCELAR')}</button>
+    </div>
     <div class="flex flex-wrap items-center justify-center gap-2">
       ${SUPPORT_URL ? `<a id="supportBtn" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer" class="btn-office">${icon('heart')}${t('APÓYAME · $5.000')}</a>` : ''}
+      <button id="duelBtn" class="btn-office">${icon('swords')}${t('RETAR A UN AMIGO')}</button>
       <button id="fbBtn" class="btn-office">${icon('message-square')}${t('OPINIÓN')}</button>
       <button id="createBtn" class="btn-office">${icon('user-plus')}${t('CREAR PERSONAJE')}</button>
       <button id="muteBtn" class="btn-office"></button>
       <button id="langBtn" class="btn-office">${lang === 'es' ? 'ENGLISH' : 'ESPAÑOL'}</button>
     </div>
+    <dialog id="duelDlg" data-title="${t('Nuevo reto')}" class="pointer-events-auto m-auto w-full max-w-sm mail-window p-5 backdrop:bg-black/70">
+      <p class="mb-1 text-xl font-semibold text-slate-900">${t('RETAR A UN AMIGO')}</p>
+      <p class="mb-3 font-sans text-sm text-slate-600">${t('Crea la partida y comparte el enlace. Tu amigo lo abre y juegan en línea.')}</p>
+      <form id="duelForm" class="flex flex-col gap-2 font-sans">
+        <label class="text-sm font-semibold text-slate-700">${t('Modo')}
+          <select id="duelMode" class="field mt-1 w-full">
+            <option value="time">${t('Contrarreloj: cada uno en su oficina')}</option>
+            <option value="versus">${t('Versus: la misma oficina a la vez')}</option>
+          </select>
+        </label>
+        <label class="text-sm font-semibold text-slate-700">${t('Nivel')}
+          <select id="duelLevel" class="field mt-1 w-full"></select>
+        </label>
+        <p class="text-xs text-slate-500">${t('Gana quien robe más objetos y en menos tiempo. El reclutamiento no se puede usar: sería injusto.')}</p>
+        <button class="btn-office btn-office-primary">${t('CREAR PARTIDA')}</button>
+      </form>
+      <div id="duelShare" class="mt-1 hidden flex-col gap-2 font-sans">
+        <input id="duelUrl" readonly aria-label="${t('Enlace del reto')}" class="field text-sm select-text" />
+        <div class="flex gap-2">
+          <button id="duelCopy" type="button" class="btn-office flex-1">${t('COPIAR ENLACE')}</button>
+          <button id="duelSend" type="button" class="btn-office btn-office-primary flex-1">${t('COMPARTIR')}</button>
+        </div>
+        <p id="duelStatus" class="text-sm text-slate-600"></p>
+      </div>
+      <form method="dialog" class="mt-3 text-right">
+        <button class="btn-office">${t('CERRAR')}</button>
+      </form>
+    </dialog>
     <dialog id="signup" data-title="${t('Alta de empleado')}" class="pointer-events-auto m-auto w-full max-w-sm mail-window p-5 backdrop:bg-black/70">
       <p class="mb-1 text-xl font-semibold text-slate-900">${t('CUENTA NUEVA')}</p>
       <p class="mb-3 font-sans text-sm text-slate-600">${t('Regístrate una sola vez. Después basta con acercar tu etiqueta para seguir tu partida.')}</p>
@@ -1236,6 +1270,19 @@ const dom = {
   menu: el<HTMLDivElement>('#menu'),
   account: el<HTMLParagraphElement>('#account'),
   challenge: el<HTMLParagraphElement>('#challenge'),
+  duelBtn: el<HTMLButtonElement>('#duelBtn'),
+  duelDlg: el<HTMLDialogElement>('#duelDlg'),
+  duelForm: el<HTMLFormElement>('#duelForm'),
+  duelMode: el<HTMLSelectElement>('#duelMode'),
+  duelLevel: el<HTMLSelectElement>('#duelLevel'),
+  duelShare: el<HTMLDivElement>('#duelShare'),
+  duelUrl: el<HTMLInputElement>('#duelUrl'),
+  duelCopy: el<HTMLButtonElement>('#duelCopy'),
+  duelSend: el<HTMLButtonElement>('#duelSend'),
+  duelStatus: el<HTMLParagraphElement>('#duelStatus'),
+  duelNote: el<HTMLDivElement>('#duelNote'),
+  duelNoteText: el<HTMLParagraphElement>('#duelNoteText'),
+  duelCancel: el<HTMLButtonElement>('#duelCancel'),
   fbBtn: el<HTMLButtonElement>('#fbBtn'),
   feedback: el<HTMLDialogElement>('#feedback'),
   fbForm: el<HTMLFormElement>('#fbForm'),
@@ -1368,6 +1415,7 @@ function renderMenu(): void {
   // Con un art toy abierto en este celular se puede mandar la partida a la tele.
   dom.tvLinkBtn.classList.toggle('hidden', account === undefined || tagCode === undefined || TV)
   dom.langBtn.classList.toggle('hidden', account !== undefined)
+  dom.duelBtn.classList.toggle('hidden', account !== undefined || TV)
   // Con art toy se juega con el protagonista, y la tele no tiene teclado ni ratón para crear.
   dom.createBtn.classList.toggle('hidden', account !== undefined || TV)
   // Con art toy se juega siempre con el protagonista (salvo cuentas antiguas con otro personaje).
@@ -1424,6 +1472,7 @@ function beginGame(chosen: Character): void {
   }
   audio ??= new AudioContext()
   syncDread()
+  if (duel) return pickDuelChar(chosen)
   relayout() // cada partida nueva reparte los objetos en otros sitios
   player.char = chosen
   if (account) progress = { ...progress, char: progress.char ?? chosen.id }
@@ -1810,6 +1859,7 @@ function showBanner(title: string, kind: 'win' | 'lose', text: string, hint: str
 }
 
 function showMenu(): void {
+  if (duel?.started) endDuel()
   phase = 'menu'
   setViewTurns(0)
   stopStealing()
@@ -1837,13 +1887,14 @@ function startLevel(): void {
   timeLeft = LEVEL_SECONDS
 
   // Con dos celulares conectados se juega de a dos. El segundo personaje es el que eligió su celular, o se asigna solo.
-  const second = (remote?.connected() ?? 0) >= 2
+  const second = !duel && (remote?.connected() ?? 0) >= 2
   const partner = players[1]
   if (second) {
     const wanted = CHARACTERS.find((c) => c.id === picks[1] && c !== player.char)
     partner.char = wanted ?? CHARACTERS.find((c) => isThief(c) && c !== player.char) ?? CHARACTERS.find((c) => c !== player.char) ?? partner.char
   }
   crew = second ? players : [player]
+  if (duel?.oppChar) players[1].char = duel.oppChar // el rival se ve como un fantasma, no juega aquí
   for (const p of players) {
     const s = resolveCircle(SPAWN.x + 0.9 * p.slot, SPAWN.z, PLAYER_R, SOLID)
     Object.assign(p, { x: s.x, z: s.z, dir: -Math.PI / 2, grab: 0, cooldown: 0, cloakT: 0, dashT: 0, dashK: 1 })
@@ -1865,9 +1916,9 @@ function startLevel(): void {
   decoyT = 0
   decoyMesh.visible = false
   eventTimes = eventSchedule(level)
-  const plays = (c: Character): boolean => crew.some((p) => p.char === c)
+  const plays = (c: Character): boolean => crew.some((p) => p.char === c) || duel?.oppChar === c
 
-  const patrollers = PATROL_ORDER.filter((id) => !crew.some((p) => p.char.id === id)).slice(0, cfg.patrols)
+  const patrollers = PATROL_ORDER.filter((id) => !crew.some((p) => p.char.id === id) && duel?.oppChar?.id !== id).slice(0, cfg.patrols)
   // Ausentes: entre los que no patrullan ni juegan, rotando según el nivel para que no sean siempre los mismos.
   const staying = allNpcs.filter((npc) => !plays(npc.char) && !patrollers.includes(npc.char.id))
   const away = new Set(Array.from({ length: Math.min(awayCount(level), staying.length) }, (_, i) => staying[(level * 3 + i) % staying.length]))
@@ -1902,7 +1953,7 @@ function startLevel(): void {
     items = [...items, ...extraItems]
   }
   total = base + extraItems.length
-  report({ action: 'start', char: player.char.id }, onSaved, onSaveFailed)
+  if (!duel) report({ action: 'start', char: player.char.id }, onSaved, onSaveFailed)
 
   dom.mission.textContent = t('NIVEL {n} · ROBA {total} {things}', { n: level, total, things: thingsOf(level).toUpperCase() })
   dom.stars.textContent = starsText()
@@ -1920,6 +1971,7 @@ function startLevel(): void {
 
 /** `captured`: lo vio un vigilante. Suma una estrella; a la quinta se pierde un nivel. */
 function bust(reason: string, captured: boolean, culprit: Player = player): void {
+  if (duel) return finishDuelRun(reason)
   phase = 'busted'
   if (captured && !LITE) shakeT = SHAKE_SECONDS
   track('level_lose', { level })
@@ -1990,6 +2042,292 @@ function win(): void {
   if (challenge && (level > challenge.level || (level === challenge.level && spare > challenge.seconds))) dom.bannerTitle.textContent = t('Reto superado')
   reportWin()
 }
+
+// ---------- Duelo en línea ----------
+
+const DUEL_COUNTDOWN = 3
+/** Marca de "sin robos" en el tiempo que se envía por la red (debe ser finita). */
+const NO_TIME = 999
+const MODE_NAME: Readonly<Record<DuelMode, string>> = { time: 'Contrarreloj', versus: 'Versus' }
+
+interface DuelState {
+  readonly link: Duel
+  status: DuelStatus
+  cfg: DuelConfig | undefined
+  myChar: Character | undefined
+  oppChar: Character | undefined
+  started: boolean
+  mine: number
+  theirs: number
+  /** Segundos del nivel en que robé el último objeto. */
+  lastMine: number
+  tookAt: Map<number, number>
+  myEnd: DuelResult | undefined
+  oppEnd: DuelResult | undefined
+  /** Posición real del rival y la que se dibuja (suavizada). */
+  opp: { x: number; z: number; dir: number } | undefined
+  shown: { x: number; z: number; dir: number } | undefined
+  sentAt: number
+  saved: { readonly progress: Progress; readonly counts: readonly number[] } | undefined
+}
+
+let duel: DuelState | undefined
+let duelWait = 0
+let lastCount = 0
+
+const recruits = (c: Character): boolean => c.ability.effect?.kind === 'convert'
+const elapsed = (): number => LEVEL_SECONDS - timeLeft
+const duelUrl = (code: string): string => `${location.origin}/?duelo=${code}`
+
+function openDuel(link: Duel, cfg: DuelConfig | undefined): void {
+  duel = { link, status: 'connecting', cfg, myChar: undefined, oppChar: undefined, started: false, mine: 0, theirs: 0, lastMine: NO_TIME, tookAt: new Map(), myEnd: undefined, oppEnd: undefined, opp: undefined, shown: undefined, sentAt: 0, saved: undefined }
+  renderDuelNote()
+}
+
+function endDuel(): void {
+  const d = duel
+  if (!d) return
+  duel = undefined
+  d.link.close()
+  rand = Math.random
+  duelWait = 0
+  if (d.saved) {
+    progress = d.saved.progress
+    counts = d.saved.counts
+  }
+  players[1].ring.visible = false
+  relayout()
+  renderDuelNote()
+}
+
+function renderDuelNote(): void {
+  const d = duel
+  dom.duelNote.classList.toggle('hidden', !d)
+  dom.duelNote.classList.toggle('flex', !!d)
+  if (!d) return
+  let text: string
+  if (d.status === 'lost') text = t('Se perdió la conexión con tu rival')
+  else if (d.status !== 'connected') text = d.link.host ? t('Esperando a tu amigo…') : t('Conectando con tu rival…')
+  else if (!d.cfg) text = t('Conectado. Esperando la configuración…')
+  else {
+    const mode = `${t(MODE_NAME[d.cfg.mode])} · ${t('nivel {n}', { n: d.cfg.level })}`
+    text = `${mode}. ${d.myChar ? t('Esperando a que tu rival elija personaje') : t('Elige tu personaje')}`
+  }
+  dom.duelNoteText.textContent = text
+  dom.duelStatus.textContent = d.status === 'connected' ? t('Tu amigo ya está. Elige personaje') : t('Esperando a tu amigo…')
+}
+
+function onDuelStatus(status: DuelStatus): void {
+  const d = duel
+  if (!d) return
+  d.status = status
+  if (status === 'connected') {
+    if (d.cfg) d.link.send({ t: 'cfg', cfg: d.cfg })
+    if (dom.duelDlg.open) dom.duelDlg.close()
+    focusRoster()
+  }
+  if (status === 'lost' && d.started && !d.oppEnd) {
+    // El rival se fue a media partida: cuenta lo que llevaba.
+    d.oppEnd = { items: d.theirs, secs: NO_TIME }
+    notify(t('Tu rival se desconectó'))
+    settleDuel()
+  }
+  renderDuelNote()
+}
+
+function onDuelMessage(msg: DuelMessage): void {
+  const d = duel
+  if (!d) return
+  switch (msg.t) {
+    case 'cfg':
+      if (d.link.host || msg.cfg.level < 1 || msg.cfg.level > DEMO_COUNTS.length) return
+      d.cfg = msg.cfg
+      return renderDuelNote()
+    case 'ready': {
+      d.oppChar = CHARACTERS.find((c) => c.id === msg.char && !recruits(c))
+      // Si los dos eligieron lo mismo a la vez, cede el invitado.
+      if (d.oppChar && d.oppChar === d.myChar && !d.link.host) {
+        d.myChar = undefined
+        notify(t('Tu rival ya eligió ese personaje'))
+      }
+      renderDuelNote()
+      return maybeStartDuel()
+    }
+    case 'pos':
+      d.opp = { x: msg.x, z: msg.z, dir: msg.dir }
+      return
+    case 'took':
+      return oppTook(msg.index, msg.at)
+    case 'end':
+      d.oppEnd = { items: msg.items, secs: msg.secs }
+      return settleDuel()
+  }
+}
+
+function pickDuelChar(chosen: Character): void {
+  const d = duel
+  if (!d || d.started) return
+  if (recruits(chosen)) return notify(t('El reclutamiento no vale en duelos: sería injusto'))
+  if (d.status !== 'connected' || !d.cfg) return notify(t('Aún no hay rival conectado'))
+  if (d.oppChar === chosen) return notify(t('Tu rival ya eligió ese personaje'))
+  d.myChar = chosen
+  d.link.send({ t: 'ready', char: chosen.id })
+  renderDuelNote()
+  maybeStartDuel()
+}
+
+function maybeStartDuel(): void {
+  const d = duel
+  if (!d || d.started || !d.cfg || !d.myChar || !d.oppChar) return
+  d.started = true
+  d.saved = { progress, counts }
+  rand = seeded(d.cfg.seed)
+  relayout(seeded(d.cfg.seed ^ 0x9e3779b9))
+  counts = COUNTS
+  progress = { ...FRESH, level: d.cfg.level }
+  player.char = d.myChar
+  duelWait = DUEL_COUNTDOWN
+  lastCount = 0
+  dom.poster.classList.add('hidden')
+  startLevel()
+}
+
+function countDown(dt: number): void {
+  duelWait -= dt
+  const n = Math.ceil(duelWait)
+  if (n > 0 && n !== lastCount) {
+    lastCount = n
+    notify(t('Empieza en {n}', { n }))
+  } else if (n <= 0) notify(t('¡YA!'))
+}
+
+/** Dibuja al rival como fantasma y le manda mi posición cada 100 ms. */
+function syncDuel(dt: number): void {
+  const d = duel
+  if (!d) return
+  if (clock - d.sentAt > 0.1) {
+    d.sentAt = clock
+    d.link.send({ t: 'pos', x: player.x, z: player.z, dir: player.dir })
+  }
+  const g = players[1]
+  if (!d.opp || !d.oppChar) return
+  const s = (d.shown ??= { ...d.opp })
+  const k = Math.min(1, dt * 12)
+  s.x += (d.opp.x - s.x) * k
+  s.z += (d.opp.z - s.z) * k
+  s.dir = turnToward(s.dir, d.opp.dir, 14 * dt)
+  place(figureOf(d.oppChar), s.x, s.z, s.dir)
+  g.ring.visible = true
+  g.ring.position.set(s.x, 0.05, s.z)
+  g.ring.material.color.set(g.color)
+}
+
+function duelTook(target: Item): void {
+  const d = duel
+  if (!d) return
+  const at = elapsed()
+  d.mine += 1
+  d.lastMine = at
+  d.tookAt.set(target.index, at)
+  d.link.send({ t: 'took', index: target.index, at })
+}
+
+/** El rival robó un objeto. En versus desaparece también aquí; si los dos lo cogieron a la vez, se lo queda quien llegó antes. */
+// ponytail: los relojes de los dos jugadores se dan por alineados; con mucho retraso un empate de milisegundos puede salir distinto a cada lado.
+function oppTook(index: number, at: number): void {
+  const d = duel
+  if (!d) return
+  d.theirs += 1
+  if (d.cfg?.mode !== 'versus') return
+  const item = items.find((i) => i.index === index)
+  if (item) {
+    vanishing.set(item, 0)
+    burstSparks(item.mesh.getWorldPosition(fxPoint))
+    item.marker.visible = false
+    items = items.filter((i) => i !== item)
+    if (items.length === 0 && phase === 'playing') finishDuelRun()
+    return
+  }
+  const mine = d.tookAt.get(index)
+  if (mine !== undefined && mine > at) {
+    d.mine -= 1
+    d.tookAt.delete(index)
+  } else d.theirs -= 1
+}
+
+/** Mi partida terminó: se acabó el tiempo, no queda nada que robar o me vieron. */
+function finishDuelRun(reason?: string): void {
+  const d = duel
+  if (!d || d.myEnd) return
+  phase = 'won' // detiene la simulación; el desenlace lo pinta settleDuel
+  stopStealing()
+  d.myEnd = { items: d.mine, secs: d.mine > 0 ? d.lastMine : NO_TIME }
+  d.link.send({ t: 'end', items: d.myEnd.items, secs: d.myEnd.secs })
+  if (reason) {
+    sfx.alarm()
+    notify(reason)
+  }
+  settleDuel()
+}
+
+function settleDuel(): void {
+  const d = duel
+  if (!d?.myEnd) return
+  const memo = { to: t('Todos los empleados'), from: t('Recursos Humanos'), subject: t('Resultado del duelo') }
+  const back = pick('Toca para volver al menú', 'OK: volver al menú', 'ENTER: volver al menú')
+  const line = (r: DuelResult): string => `${r.items} ${t('objetos')}${r.secs < NO_TIME ? ` · ${r.secs.toFixed(1)} s` : ''}`
+  if (!d.oppEnd) {
+    showBanner(t('ESPERANDO'), 'win', `${t('Tú')}: ${line(d.myEnd)}. ${t('Esperando a que termine tu rival…')}`, back, memo)
+  } else {
+    const result = compareResults(d.myEnd, d.oppEnd)
+    const title = result === 'win' ? t('GANASTE') : result === 'lose' ? t('PERDISTE') : t('EMPATE')
+    showBanner(title, result === 'lose' ? 'lose' : 'win', `${t('Tú')}: ${line(d.myEnd)} · ${t('Rival')}: ${line(d.oppEnd)}`, back, memo)
+    if (result === 'win') {
+      sfx.win()
+      burstConfetti(fxPoint.set(player.x, 0, player.z))
+    }
+  }
+  dom.shareBtn.classList.add('hidden')
+}
+
+// Menú: crear el reto y compartir el enlace.
+dom.duelLevel.innerHTML = DEMO_COUNTS.map((_, i) => `<option value="${i + 1}">${t('Nivel')} ${i + 1}</option>`).join('')
+dom.duelBtn.addEventListener('click', () => {
+  dom.duelDlg.showModal()
+})
+dom.duelForm.addEventListener('submit', (e) => {
+  e.preventDefault()
+  endDuel()
+  const mode: DuelMode = dom.duelMode.value === 'versus' ? 'versus' : 'time'
+  const level = Math.min(DEMO_COUNTS.length, Math.max(1, Number(dom.duelLevel.value) || 1))
+  const link = new Duel(undefined, onDuelStatus, onDuelMessage)
+  openDuel(link, { mode, level, seed: Math.floor(Math.random() * 2 ** 31) })
+  dom.duelUrl.value = duelUrl(link.code)
+  dom.duelForm.classList.add('hidden')
+  dom.duelShare.classList.replace('hidden', 'flex')
+})
+dom.duelCopy.addEventListener('click', () => {
+  navigator.clipboard.writeText(dom.duelUrl.value).then(
+    () => notify(t('Enlace copiado')),
+    () => dom.duelUrl.select(),
+  )
+})
+dom.duelSend.addEventListener('click', () => {
+  const url = dom.duelUrl.value
+  if (!navigator.share) return dom.duelCopy.click()
+  navigator.share({ title: 'Nine to Thief', text: t('Te reto a un duelo en Nine to Thief'), url }).catch(() => undefined) // cancelar el menú de compartir no es un error
+})
+dom.duelCancel.addEventListener('click', () => {
+  endDuel()
+  dom.duelForm.classList.remove('hidden')
+  dom.duelShare.classList.replace('flex', 'hidden')
+})
+dom.duelDlg.addEventListener('close', () => {
+  if (!duel) {
+    dom.duelForm.classList.remove('hidden')
+    dom.duelShare.classList.replace('flex', 'hidden')
+  }
+})
 
 // ---------- Habilidades ----------
 
@@ -2168,7 +2506,7 @@ function confirm(): void {
     dom.poster.classList.add('hidden')
     focusRoster()
   }
-  else if (phase === 'won' || phase === 'busted') startLevel()
+  else if (phase === 'won' || phase === 'busted') duel ? showMenu() : startLevel()
 }
 
 // Palanca táctil: dirección unitaria en pantalla (y hacia arriba).
@@ -2589,6 +2927,8 @@ const EVENTS: readonly OfficeEvent[] = ['meeting', 'blackout', 'coffee', 'audit'
 const COOLER_SPOT: Pt = { x: 17.7, z: 8.2 }
 /** Segundos transcurridos a los que salta cada evento pendiente, en orden. */
 let eventTimes: number[] = []
+/** Azar de los eventos: en un duelo lleva semilla, para que los dos jugadores vean lo mismo. */
+let rand: () => number = Math.random
 let lastEvent: OfficeEvent | undefined
 let meetingEnd = 0
 let inMeeting: Npc[] = []
@@ -2611,7 +2951,7 @@ function endMeeting(): void {
 function eventSchedule(n: number): number[] {
   if (n < EVENT_FROM_LEVEL) return []
   const count = n >= 4 ? 2 : 1
-  return Array.from({ length: count }, (_, i) => 10 + i * 25 + Math.random() * 12)
+  return Array.from({ length: count }, (_, i) => 10 + i * 25 + rand() * 12)
 }
 
 function startEvent(kind: OfficeEvent): boolean {
@@ -2649,13 +2989,14 @@ function runEvent(): void {
   eventTimes = eventTimes.slice(1)
   // No repite el anterior; si el elegido no se puede dar (nadie para la reunión) pasa de turno.
   const pool = EVENTS.filter((e) => e !== lastEvent)
-  const kind = pool[Math.floor(Math.random() * pool.length)]
+  const kind = pool[Math.floor(rand() * pool.length)]
   if (!kind || !startEvent(kind)) return
   lastEvent = kind
   sfx.spot()
 }
 
 function update(dt: number): void {
+  if (duel && duelWait > 0) return countDown(dt)
   clock += dt
   timeLeft -= dt
   runEvent()
@@ -2765,6 +3106,7 @@ function update(dt: number): void {
   }
 
   updateTorches()
+  syncDuel(dt)
 
   // Los vigilantes miran a todos: ven a quien tengan en su cono y se alarman si ese roba.
   let caughtBy: { readonly npc: Npc; readonly by: Player } | undefined
@@ -2820,10 +3162,13 @@ function update(dt: number): void {
     items = items.filter((i) => i !== target)
     decoys = Math.min(MAX_DECOYS, decoys + 1)
     sfx.pick()
-    if (completeItem(target)) return win()
+    if (duel) {
+      duelTook(target)
+      if (items.length === 0) return finishDuelRun()
+    } else if (completeItem(target)) return win()
   }
   if (updateThieves(dt)) return win()
-  if (timeLeft <= 0) return bust(t('Se acabó el tiempo'), false)
+  if (timeLeft <= 0) return duel ? finishDuelRun() : bust(t('Se acabó el tiempo'), false)
 
   headInfo = plans.map(({ p, target, grabbing }) => ({ p, target, grabbing }))
 }
@@ -2902,7 +3247,8 @@ function drawThreats(): void {
 }
 
 function drawHud(): void {
-  dom.count.textContent = `${total - items.length} / ${total}`
+  if (duel) dom.count.innerHTML = `${duel.mine} / ${total}<span class="block text-lg">${t('Rival')}: ${duel.theirs}</span>` // solo números y texto propio
+  else dom.count.textContent = `${total - items.length} / ${total}`
   dom.throwBtn.classList.toggle('hidden', decoys === 0)
   dom.throwBtn.innerHTML = `${icon('target')}${t('LANZAR')} ×${decoys}${TV ? '' : ' (F)'}`
   drawHint()
@@ -2940,6 +3286,11 @@ function drawHud(): void {
 }
 
 syncObjects()
+const duelCode = new URLSearchParams(location.search).get('duelo')?.toUpperCase() ?? ''
+if (isDuelCode(duelCode)) {
+  openDuel(new Duel(duelCode, onDuelStatus, onDuelMessage), undefined)
+  dom.poster.classList.add('hidden')
+}
 if (!connecting) renderMenu()
 
 let last = performance.now()
