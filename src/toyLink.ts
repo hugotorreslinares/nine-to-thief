@@ -1,12 +1,12 @@
 // Lado del celular de "jugar en la tele con mi art toy": envía la credencial del art toy a la tele
 // por un canal WebRTC directo. Solo vive en memoria, igual que la sesión del art toy.
-import { Peer } from 'peerjs'
 import { peerId } from './padState.ts'
 
 const TIMEOUT_MS = 10_000
 
 /** Rechaza con Error('not-found') si ninguna tele tiene ese código. */
-export function sendToy(tvCode: string, toy: string): Promise<void> {
+export async function sendToy(tvCode: string, toy: string): Promise<void> {
+  const { Peer } = await import('peerjs') // se descarga solo al enviar
   return new Promise((resolve, reject) => {
     const peer = new Peer()
     const timer = setTimeout(() => finish(new Error('timeout')), TIMEOUT_MS)

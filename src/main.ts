@@ -21,9 +21,7 @@ import { track } from './track.ts'
 import { FRESH, MAX_STARS, caught, steal, type Progress } from './progress.ts'
 import { PlayError, close, idle, open, register, report, sendFeedback, type Account } from './session.ts'
 import { PAD_BUTTON, applyPick, type Picks } from './padState.ts'
-import { openCreator } from './creator.ts'
 import { mugshotCaption, mugshotHtml, mugshotSrc, posterHtml } from './poster.ts'
-import qrcode from 'qrcode-generator'
 import { Remote, type RemoteStatus } from './remote.ts'
 import { VERSION } from './version.ts'
 import { Duel, compareResults, isDuelCode, seeded, type DuelConfig, type DuelCause, type DuelMessage, type DuelMode, type DuelResult, type DuelStatus } from './duel.ts'
@@ -1500,7 +1498,13 @@ function notify(text: string): void {
 
 /** Muestra u oculta cada objeto según el progreso: lo robado no está, lo del nivel en curso lleva marcador. */
 function clearExtras(): void {
-  for (const e of extraItems) scene.remove(e.mesh)
+  for (const e of extraItems) {
+    scene.remove(e.mesh)
+    // La geometría fundida es propia de cada objeto; el marcador y los materiales se comparten.
+    e.mesh.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.geometry !== MARKER_GEO) o.geometry.dispose()
+    })
+  }
   extraItems = []
   extrasLeft = 0
   heldBase = undefined
@@ -1781,7 +1785,9 @@ dom.shareBtn.addEventListener('click', (e) => {
 
 // ---------- Lista de espera e idioma ----------
 
-dom.createBtn.addEventListener('click', () => openCreator({ newModels, onChanged: reloadToMenu }))
+dom.createBtn.addEventListener('click', () => {
+  void import('./creator.ts').then(({ openCreator }) => openCreator({ newModels, onChanged: reloadToMenu }))
+})
 
 let rating = 0
 const stars = [1, 2, 3, 4, 5].map((n) => {
@@ -2652,10 +2658,14 @@ function padStatus(status: RemoteStatus, connected: number): void {
 
 if (TV) {
   remote = new Remote(padStatus, enterWithToy, onPick)
-  const qr = qrcode(0, 'M')
-  qr.addData(`${location.origin}/pad.html?c=${remote.code}`)
-  qr.make()
-  for (const img of document.querySelectorAll<HTMLImageElement>('.padQr')) img.src = qr.createDataURL(4, 4)
+  const joinUrl = `${location.origin}/pad.html?c=${remote.code}`
+  // Solo la tele dibuja el QR: la librería se descarga únicamente allí.
+  void import('qrcode-generator').then(({ default: qrcode }) => {
+    const qr = qrcode(0, 'M')
+    qr.addData(joinUrl)
+    qr.make()
+    for (const img of document.querySelectorAll<HTMLImageElement>('.padQr')) img.src = qr.createDataURL(4, 4)
+  })
   // El código escrito sirve cuando la cámara del celular no lee el QR (se teclea en /pad.html).
   for (const code of document.querySelectorAll('.padCode')) code.textContent = remote.code
   padBoxes.menu.classList.replace('hidden', 'flex')
@@ -2832,6 +2842,10 @@ if (sessionStorage.getItem(SKIP_POSTER_KEY)) {
   setTimeout(confirm, 0)
 }
 addEventListener('blur', () => keys.clear())
+// En segundo plano el audio sigue gastando batería: se suspende y se retoma al volver.
+document.addEventListener('visibilitychange', () => {
+  if (audio) void (document.hidden ? audio.suspend() : audio.resume())
+})
 
 const held = (...codes: string[]): number => (codes.some((c) => keys.has(c)) ? 1 : 0)
 
@@ -3209,12 +3223,23 @@ function abilityText(p: Player, ready: string): string {
 /** Flecha al borde de la pantalla hacia el objeto más cercano cuando ninguno se ve. */
 const hintPoint = new THREE.Vector3()
 
+const hintScratch = new THREE.Vector3()
 function drawHint(): void {
-  const near = phase === 'playing' ? items.reduce<Item | undefined>((best, i) => (!best || Math.hypot(i.x - player.x, i.z - player.z) < Math.hypot(best.x - player.x, best.z - player.z) ? i : best), undefined) : undefined
+  let near: Item | undefined
+  let best = Infinity
+  if (phase === 'playing') {
+    for (const i of items) {
+      const d = (i.x - player.x) ** 2 + (i.z - player.z) ** 2
+      if (d < best) {
+        best = d
+        near = i
+      }
+    }
+  }
   if (!near) return void dom.hintArrow.classList.add('hidden')
   hintPoint.set(near.x, near.y, near.z).project(camera)
   const onScreen = items.some((i) => {
-    const p = hintPoint.clone().set(i.x, i.y, i.z).project(camera)
+    const p = hintScratch.set(i.x, i.y, i.z).project(camera)
     return Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.85
   })
   dom.hintArrow.classList.toggle('hidden', onScreen)
@@ -3272,24 +3297,51 @@ function drawThreats(): void {
   }
 }
 
+/** Escribe en el DOM solo si el valor cambió: el HUD se repinta cada cuadro y reescribir lo mismo fuerza trabajo del navegador. */
+const written = new WeakMap<Element, string>()
+function setText(el: Element, value: string): void {
+  if (written.get(el) === value) return
+  written.set(el, value)
+  el.textContent = value
+}
+function setHtml(el: Element, html: string): void {
+  if (written.get(el) === html) return
+  written.set(el, html)
+  el.innerHTML = html
+}
+
+/** Planos de las paredes del radar, dibujados una sola vez (el mapa no cambia). */
+let radarWalls: HTMLCanvasElement | undefined
+function radarBackdrop(k: number): HTMLCanvasElement {
+  if (radarWalls) return radarWalls
+  radarWalls = document.createElement('canvas')
+  radarWalls.width = dom.radar.width
+  radarWalls.height = dom.radar.height
+  const ctx = radarWalls.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = '#d9d4c8'
+    for (const w of WALLS) ctx.fillRect(w.minX * k, w.minZ * k, (w.maxX - w.minX) * k, (w.maxZ - w.minZ) * k)
+  }
+  return radarWalls
+}
+
 function drawHud(): void {
-  if (duel) dom.count.innerHTML = `${duel.mine} / ${total}<span class="block text-lg">${t('Rival')}: ${duel.theirs}</span>` // solo números y texto propio
-  else dom.count.textContent = `${total - items.length} / ${total}`
+  if (duel) setHtml(dom.count, `${duel.mine} / ${total}<span class="block text-lg">${t('Rival')}: ${duel.theirs}</span>`) // solo números y texto propio
+  else setText(dom.count, `${total - items.length} / ${total}`)
   dom.throwBtn.classList.toggle('hidden', decoys === 0)
-  dom.throwBtn.innerHTML = `${icon('target')}${t('LANZAR')} ×${decoys}${TV ? '' : ' (F)'}`
+  setHtml(dom.throwBtn, `${icon('target')}${t('LANZAR')} ×${decoys}${TV ? '' : ' (F)'}`)
   drawHint()
   const shots = sniperOf(player)?.shots ?? 0
-  dom.scopeAmmo.textContent = '●'.repeat(ammo) + '○'.repeat(Math.max(0, shots - ammo))
+  setText(dom.scopeAmmo, '●'.repeat(ammo) + '○'.repeat(Math.max(0, shots - ammo)))
   const secs = Math.max(0, Math.ceil(timeLeft))
-  dom.timer.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+  setText(dom.timer, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`)
   dom.timer.classList.toggle('text-red-500', timeLeft <= 10)
-  dom.abilityState.textContent = abilityText(player, pick('TOCA · LISTA', 'PLAY · LISTA', 'Q · LISTA'))
-  dom.ability2State.textContent = abilityText(players[1], t('LISTA'))
+  setText(dom.abilityState, abilityText(player, pick('TOCA · LISTA', 'PLAY · LISTA', 'Q · LISTA')))
+  setText(dom.ability2State, abilityText(players[1], t('LISTA')))
 
   const k = dom.radar.width / MAP.w
   radar.clearRect(0, 0, dom.radar.width, dom.radar.height)
-  radar.fillStyle = '#d9d4c8'
-  for (const w of WALLS) radar.fillRect(w.minX * k, w.minZ * k, (w.maxX - w.minX) * k, (w.maxZ - w.minZ) * k)
+  radar.drawImage(radarBackdrop(k), 0, 0)
   const dot = (p: Pt, color: string, r: number): void => {
     radar.fillStyle = color
     radar.beginPath()
@@ -3429,7 +3481,8 @@ function frame(now: number): void {
   if (scoped && frameCount % 3 === 0) {
     // La retícula se pone verde y grande cuando un disparo ahora acertaría a un vigilante.
     fpsCamera.updateMatrixWorld()
-    dom.scopeDot.className = `absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${aimAt().npc ? 'size-3 bg-lime-400' : 'size-1.5 bg-red-500'}`
+    const dot = `absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${aimAt().npc ? 'size-3 bg-lime-400' : 'size-1.5 bg-red-500'}`
+    if (dom.scopeDot.className !== dot) dom.scopeDot.className = dot
   }
   camera = VIEW3D || scoped ? fpsCamera : ortho
   const wantFov = scoped ? SCOPE_FOV : NORMAL_FOV
@@ -3447,7 +3500,9 @@ function frame(now: number): void {
   const { x: camX, y: camY } = camera.position
   camera.position.x += (Math.random() - 0.5) * shake
   camera.position.y += (Math.random() - 0.5) * shake
-  if (phase !== 'menu' || frameCount % 2 === 0) {
+  // Con el póster de inicio encima (opaco) no hay nada que dibujar debajo.
+  const covered = phase === 'menu' && !dom.poster.classList.contains('hidden')
+  if (!covered && (phase !== 'menu' || frameCount % 2 === 0)) {
     renderer.shadowMap.needsUpdate = HORROR || frameCount % 2 === 0 // la linterna se mueve: sus sombras se redibujan siempre
     if (pixelPass) pixelPass.render(scene, camera)
     else renderer.render(scene, camera)

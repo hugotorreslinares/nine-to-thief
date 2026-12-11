@@ -1,6 +1,6 @@
 // Duelo en línea entre dos jugadores: conexión directa por WebRTC (PeerJS), sin servidor propio.
 // El anfitrión abre una sala con un código; el amigo entra por la URL ?duelo=CÓDIGO.
-import { Peer, type DataConnection } from 'peerjs'
+import type { DataConnection, Peer } from 'peerjs'
 import { peerId } from './padState.ts'
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // sin caracteres ambiguos
@@ -88,7 +88,8 @@ export class Duel {
   readonly host: boolean
   private status: DuelStatus = 'connecting'
   private conn: DataConnection | undefined
-  private readonly peer: Peer
+  private peer: Peer | undefined
+  private closed = false
   private readonly onStatus: (status: DuelStatus) => void
   private readonly onMessage: (msg: DuelMessage) => void
 
@@ -98,20 +99,26 @@ export class Duel {
     this.code = code ?? newDuelCode()
     this.onStatus = onStatus
     this.onMessage = onMessage
-    this.peer = this.host ? new Peer(peerId('D' + this.code)) : new Peer()
-    this.peer.on('open', () => {
-      if (this.host) this.setStatus('waiting')
-      else this.attach(this.peer.connect(peerId('D' + this.code), { reliable: true }))
-    })
-    this.peer.on('connection', (conn) => {
-      // Sala de dos: un tercero que llegue tarde se rechaza.
-      if (this.conn?.open) return void conn.close()
-      this.attach(conn)
-    })
-    this.peer.on('error', (err) => {
-      console.warn(`Duelo: ${err.type}`)
-      if (this.status !== 'connected') this.setStatus('lost')
-    })
+    // peerjs pesa ~110 kB: solo se descarga al abrir o aceptar un duelo.
+    void import('peerjs')
+      .then(({ Peer }) => {
+        if (this.closed) return
+        const peer = (this.peer = this.host ? new Peer(peerId('D' + this.code)) : new Peer())
+        peer.on('open', () => {
+          if (this.host) this.setStatus('waiting')
+          else this.attach(peer.connect(peerId('D' + this.code), { reliable: true }))
+        })
+        peer.on('connection', (conn) => {
+          // Sala de dos: un tercero que llegue tarde se rechaza.
+          if (this.conn?.open) return void conn.close()
+          this.attach(conn)
+        })
+        peer.on('error', (err) => {
+          console.warn(`Duelo: ${err.type}`)
+          if (this.status !== 'connected') this.setStatus('lost')
+        })
+      })
+      .catch(() => this.setStatus('lost'))
   }
 
   private attach(conn: DataConnection): void {
@@ -136,7 +143,8 @@ export class Duel {
   }
 
   close(): void {
+    this.closed = true
     this.conn?.close()
-    this.peer.destroy()
+    this.peer?.destroy()
   }
 }
