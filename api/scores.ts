@@ -77,6 +77,25 @@ export async function redis(commands: readonly Command[]): Promise<unknown[]> {
   })
 }
 
+/** Cuerpo declarado más grande de lo que ningún cliente legítimo manda. */
+export const tooBig = (request: Request, max: number): boolean => Number(request.headers.get('content-length') ?? 0) > max
+
+/**
+ * Freno por IP (guardada solo como hash): true si ya superó `perHour` peticiones de ese tipo en la última hora.
+ * Es un freno al abuso, no una cuota: una oficina entera comparte IP, así que los topes son holgados.
+ * ponytail: si Redis falla, deja pasar (mejor que bloquear a todos); añadir captcha si el abuso aparece.
+ */
+export async function limited(request: Request, bucket: string, perHour: number): Promise<boolean> {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  const key = `limit:${bucket}:${createHash('sha256').update(ip).digest('hex').slice(0, 32)}`
+  try {
+    const [count] = await redis([['INCR', key], ['EXPIRE', key, 3600, 'NX']])
+    return Number(count) > perHour
+  } catch {
+    return false
+  }
+}
+
 export const json = (body: unknown, status = 200): Response =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
@@ -109,6 +128,8 @@ export async function readJson(request: Request): Promise<unknown> {
 
 /** Reservar un apodo antes de jugar. */
 export async function PUT(request: Request): Promise<Response> {
+  if (tooBig(request, 1000)) return json({ error: 'Cuerpo demasiado grande' }, 413)
+  if (await limited(request, 'nick', 200)) return json({ error: 'Demasiados intentos, prueba más tarde' }, 429)
   const wanted = parseClaim(await readJson(request))
   if (typeof wanted === 'string') return json({ error: wanted }, 400)
   try {
@@ -138,6 +159,7 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (tooBig(request, 1000)) return json({ error: 'Cuerpo demasiado grande' }, 413)
   const entry = parseEntry(await readJson(request))
   if (typeof entry === 'string') return json({ error: entry }, 400)
   try {

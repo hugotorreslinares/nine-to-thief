@@ -1,12 +1,14 @@
-import { json, readJson, redis } from './scores.ts'
+import { json, limited, readJson, redis, tooBig } from './scores.ts'
 
 // Jugadores únicos (HyperLogLog, ~1 % de error) y partidas, total y por origen.
 // Claves: `players`, `plays`, `players:<src>`, `plays:<src>`, set `srcs`. Se lee con: node --env-file=.env.local scripts/stats.ts
-// ponytail: sin límite de peticiones; un cliente malicioso puede inflar la cuenta.
+// ponytail: el freno por IP es holgado; un cliente con muchas IPs aún puede inflar la cuenta.
 
 const SAFE = /^[\w.-]{1,40}$/
 
 export async function POST(request: Request): Promise<Response> {
+  if (tooBig(request, 1000)) return json({ error: 'Cuerpo demasiado grande' }, 413)
+  if (await limited(request, 'stats', 600)) return json({ error: 'Demasiadas peticiones' }, 429)
   const body = await readJson(request)
   const { id, src } = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
   if (typeof id !== 'string' || !SAFE.test(id)) return json({ error: 'id inválido' }, 400)

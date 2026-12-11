@@ -1658,12 +1658,10 @@ function reserveNick(): void {
   })
 }
 
-let nickTimer: ReturnType<typeof setTimeout> | undefined
-dom.nick.addEventListener('input', () => {
-  saveNick(dom.nick.value.trim())
-  clearTimeout(nickTimer)
-  nickTimer = setTimeout(reserveNick, 600)
-})
+// El apodo se guarda al teclear, pero solo se reserva al terminar (salir del campo o Enter):
+// reservar en cada pausa dejaba apodos a medio escribir ("hu", "hugo") ocupados para siempre.
+dom.nick.addEventListener('input', () => saveNick(dom.nick.value.trim()))
+dom.nick.addEventListener('change', reserveNick)
 reserveNick()
 
 dom.boardBtn.addEventListener('click', () => {

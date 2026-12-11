@@ -1,12 +1,14 @@
 import { EMAIL } from './play.ts'
-import { json, readJson, redis } from './scores.ts'
+import { json, limited, readJson, redis, tooBig } from './scores.ts'
 
 // Lista de espera y correos: hash `waitlist` de Redis, correo -> { at, lang, from }.
 // from: 'waitlist' (quiere el art toy) o 'demo' (dejó el correo para desbloquear más niveles y aceptó recibir novedades).
 // Se lee con: node --env-file=.env.local scripts/waitlist.ts
-// ponytail: sin límite de peticiones ni confirmación del correo; añadir doble opt-in si llega basura.
+// ponytail: sin confirmación del correo; añadir doble opt-in si llega basura.
 
 export async function POST(request: Request): Promise<Response> {
+  if (tooBig(request, 1000)) return json({ error: 'Cuerpo demasiado grande' }, 413)
+  if (await limited(request, 'waitlist', 20)) return json({ error: 'Demasiados intentos, prueba más tarde' }, 429)
   const body = await readJson(request)
   const { email: raw, lang, from } = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
   const email = typeof raw === 'string' ? raw.trim().toLowerCase() : ''

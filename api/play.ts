@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { COUNTS } from '../src/levels.ts'
 import { FRESH, caught, parseProgress, steal, type Progress } from '../src/progress.ts'
 import { TAG_HASHES } from './_tags.ts'
-import { json, readJson, redis } from './scores.ts'
+import { json, readJson, redis, tooBig } from './scores.ts'
 
 // Partidas de los art toys. El código de la etiqueta NFC es la credencial: aquí solo se guarda
 // su hash. El progreso vive en Redis y solo cambia con las reglas de src/progress.ts.
@@ -147,6 +147,7 @@ async function act(action: unknown, body: Record<string, unknown>): Promise<Resp
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (tooBig(request, 4000)) return json({ error: 'Cuerpo demasiado grande' }, 413)
   const raw = await readJson(request)
   if (typeof raw !== 'object' || raw === null) return json({ error: 'Cuerpo inválido' }, 400)
   const body = raw as Record<string, unknown>
